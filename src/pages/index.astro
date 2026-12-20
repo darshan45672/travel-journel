@@ -15,7 +15,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 
 <Layout>
 	<!-- ───────────── Hero ───────────── -->
-	<section class="hero">
+	<section class="hero" id="places">
 		<div class="glow" aria-hidden="true"></div>
 		<div class="container hero-grid">
 			<div class="hero-copy">
@@ -136,7 +136,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 	</section>
 
 	<!-- ───────────── Manifesto ───────────── -->
-	<section class="manifesto">
+	<section class="manifesto" id="why">
 		<div class="container">
 			<p class="mono reveal">Why a journal</p>
 			<blockquote class="reveal" style="--delay:.08s">
@@ -607,6 +607,11 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 	}
 
 	/* ───────── Manifesto ───────── */
+	.journeys,
+	.manifesto {
+		scroll-margin-top: 40px;
+	}
+
 	.manifesto {
 		padding-top: clamp(96px, 12vw, 160px);
 		text-align: center;
