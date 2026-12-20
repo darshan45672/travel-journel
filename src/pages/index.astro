@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroMap from '../components/HeroMap.astro';
+import MobileHero from '../components/MobileHero.astro';
 import { getJourneys, formatCoord } from '../data/journeys';
 import Plane from '../components/Plane.astro';
 import { PLANE_VIEWBOX } from '../data/plane';
@@ -18,6 +19,8 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 	<section class="hero" id="places">
 		<div class="glow" aria-hidden="true"></div>
 		<div class="container hero-grid">
+			<MobileHero journeys={journeys} totalDays={totalDays} countries={countries} />
+
 			<div class="hero-copy">
 				<p class="mono kicker reveal">
 					<span class="kicker-dot" aria-hidden="true"></span> Vol. 01 — Field notes from the road
@@ -35,7 +38,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 						Start reading <span class="arrow" aria-hidden="true">→</span>
 					</a>
 					<a class="btn btn-ghost" href="https://darshanbhandary.is-a.dev/travel">
-						View the gallery <span aria-hidden="true">↗</span>
+						<span>View <span class="hide-sm">the </span>gallery</span> <span aria-hidden="true">↗</span>
 					</a>
 				</div>
 				<dl class="stats reveal" style="--delay:.32s">
@@ -44,6 +47,11 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 					<div><dt class="mono">Countries</dt><dd>{pad(countries)}</dd></div>
 				</dl>
 			</div>
+
+			<header class="m-places reveal">
+				<p class="mono">Places so far</p>
+				<h2>Where the ink <em>has been.</em></h2>
+			</header>
 
 			<div class="hero-map reveal" style="--delay:.2s">
 				<span class="hand note" aria-hidden="true">hover a pin ↘</span>
@@ -75,12 +83,15 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 			<header class="section-head reveal">
 				<h2>The Journeys <sup class="mono">({pad(journeys.length)})</sup></h2>
 				<p class="mono">Pick a trip — read it day by day.</p>
+				<span class="hand swipe-hint" aria-hidden="true">swipe ↔</span>
 			</header>
 
-			<div class="passes">
+			<div class="passes" data-carousel>
 				{
 					journeys.map((j, i) => (
-						<article class="pass reveal" id={j.slug} style={`--delay:${i * 0.06}s`}>
+						<article class="pass reveal" id={j.slug} style={`--delay:${i * 0.06}s`} data-href={`#${j.slug}`}>
+							<span class="stamp stamp-read mono" aria-hidden="true">Read</span>
+							<span class="stamp stamp-next mono" aria-hidden="true">Next</span>
 							<div class="pass-photo">
 								<img src={j.image} alt={j.alt} width="640" height="480" loading="lazy" />
 								<span class="pass-no mono">Nº {pad(i + 1)}</span>
@@ -132,6 +143,16 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 					))
 				}
 			</div>
+
+			<div class="deck-actions">
+				<button class="deck-btn deck-next" type="button" data-deck-next aria-label="Skip to the next journey">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+				</button>
+				<span class="pager-count mono" aria-live="polite"><b data-pager-current>01</b> / {pad(journeys.length)}</span>
+				<button class="deck-btn deck-read" type="button" data-deck-read aria-label="Read this journey">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+				</button>
+			</div>
 		</div>
 	</section>
 
@@ -147,6 +168,177 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 		</div>
 	</section>
 </Layout>
+
+<script>
+	// Mobile: Tinder-style deck. Drag the top pass; left = next, right = read.
+	const deck = document.querySelector<HTMLElement>('[data-carousel]');
+	const current = document.querySelector<HTMLElement>('[data-pager-current]');
+	const mq = matchMedia('(max-width: 640px)');
+
+	if (deck) {
+		const all = [...deck.querySelectorAll<HTMLElement>('.pass')];
+		let order = [...all];
+		let active = false;
+		let busy = false;
+		const THRESHOLD = 90;
+
+		const layout = (animate = true) => {
+			order.forEach((card, i) => {
+				const depth = Math.min(i, 2);
+				card.style.transition = animate ? 'transform .5s cubic-bezier(.22,1,.36,1), opacity .4s' : 'none';
+				card.style.zIndex = String(order.length - i);
+				card.style.transform = `translateY(${depth * 14}px) scale(${1 - depth * 0.05})`;
+				card.style.opacity = i > 2 ? '0' : '1';
+				card.classList.toggle('is-top', i === 0);
+				card.setAttribute('aria-hidden', i === 0 ? 'false' : 'true');
+				card.querySelector<HTMLElement>('.stamp-read')!.style.opacity = '0';
+				card.querySelector<HTMLElement>('.stamp-next')!.style.opacity = '0';
+			});
+			const n = all.indexOf(order[0]) + 1;
+			if (current) current.textContent = String(n).padStart(2, '0');
+		};
+
+		const size = () => {
+			// Deck is as tall as the tallest card (+ room for the stacked edges).
+			const h = Math.max(...all.map((c) => c.offsetHeight));
+			deck.style.height = `${h + 32}px`;
+		};
+
+		const fling = (dir: 1 | -1) => {
+			if (busy) return;
+			busy = true;
+			const card = order[0];
+			const w = innerWidth;
+			card.style.transition = 'transform .45s cubic-bezier(.4,0,.2,1), opacity .45s';
+			card.style.transform = `translate(${dir * w * 1.3}px, -30px) rotate(${dir * 24}deg)`;
+			card.style.opacity = '0';
+			const href = card.dataset.href || '';
+			setTimeout(() => {
+				// Right swipe opens the journal once pages exist (non-anchor links).
+				if (dir === 1 && href && !href.startsWith('#')) {
+					location.href = href;
+					return;
+				}
+				order = [...order.slice(1), card];
+				layout(false);
+				card.style.opacity = '0';
+				requestAnimationFrame(() => {
+					layout(true);
+					busy = false;
+				});
+			}, 380);
+			if (navigator.vibrate) navigator.vibrate(8);
+		};
+
+		// Drag handling
+		let startX = 0,
+			startY = 0,
+			dx = 0,
+			dy = 0,
+			dragging = false,
+			moved = false,
+			lastX = 0,
+			lastT = 0,
+			vx = 0;
+
+		const onDown = (e: PointerEvent) => {
+			if (!active || busy) return;
+			const card = (e.target as HTMLElement).closest<HTMLElement>('.pass');
+			if (card !== order[0]) return;
+			dragging = true;
+			moved = false;
+			startX = lastX = e.clientX;
+			startY = e.clientY;
+			lastT = performance.now();
+			dx = dy = vx = 0;
+			card.style.transition = 'none';
+		};
+		const onMove = (e: PointerEvent) => {
+			if (!dragging) return;
+			dx = e.clientX - startX;
+			dy = e.clientY - startY;
+			if (!moved) {
+				// Let vertical swipes scroll the page.
+				if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+					dragging = false;
+					layout(true);
+					return;
+				}
+				if (Math.abs(dx) > 6) {
+					moved = true;
+					order[0].setPointerCapture(e.pointerId);
+				}
+			}
+			if (!moved) return;
+			const now = performance.now();
+			vx = (e.clientX - lastX) / Math.max(1, now - lastT);
+			lastX = e.clientX;
+			lastT = now;
+			const card = order[0];
+			card.style.transform = `translate(${dx}px, ${dy * 0.25}px) rotate(${dx * 0.07}deg)`;
+			const p = Math.min(1, Math.abs(dx) / THRESHOLD);
+			card.querySelector<HTMLElement>('.stamp-read')!.style.opacity = dx > 0 ? String(p) : '0';
+			card.querySelector<HTMLElement>('.stamp-next')!.style.opacity = dx < 0 ? String(p) : '0';
+			// Cards underneath rise as the top one leaves.
+			order.slice(1, 3).forEach((c, i) => {
+				const depth = i + 1 - p * 0.6;
+				c.style.transition = 'none';
+				c.style.transform = `translateY(${depth * 14}px) scale(${1 - depth * 0.05})`;
+			});
+		};
+		const onUp = () => {
+			if (!dragging) return;
+			dragging = false;
+			if (!moved) return;
+			if (Math.abs(dx) > THRESHOLD || Math.abs(vx) > 0.6) fling(dx > 0 ? 1 : -1);
+			else layout(true);
+		};
+
+		deck.addEventListener('pointerdown', onDown);
+		addEventListener('pointermove', onMove, { passive: true });
+		addEventListener('pointerup', onUp);
+		addEventListener('pointercancel', onUp);
+		// Don't follow links at the end of a drag.
+		deck.addEventListener(
+			'click',
+			(e) => {
+				if (moved) {
+					e.preventDefault();
+					e.stopPropagation();
+					moved = false;
+				}
+			},
+			true,
+		);
+
+		document.querySelector('[data-deck-next]')?.addEventListener('click', () => fling(-1));
+		document.querySelector('[data-deck-read]')?.addEventListener('click', () => fling(1));
+
+		const enable = () => {
+			active = true;
+			deck.classList.add('is-deck');
+			all.forEach((c) => c.classList.add('in'));
+			size();
+			layout(false);
+		};
+		const disable = () => {
+			active = false;
+			deck.classList.remove('is-deck');
+			deck.style.height = '';
+			all.forEach((c) => {
+				for (const p of ['transform', 'transition', 'opacity', 'z-index']) c.style.removeProperty(p);
+				c.removeAttribute('aria-hidden');
+				c.classList.remove('is-top');
+			});
+			order = [...all];
+		};
+		const sync = () => (mq.matches ? enable() : disable());
+		sync();
+		mq.addEventListener('change', sync);
+		addEventListener('resize', () => active && size());
+		addEventListener('load', () => active && size());
+	}
+</script>
 
 <style>
 	/* ───────── Hero ───────── */
@@ -670,19 +862,262 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 		}
 	}
 
+	/* Mobile-only bits, hidden on larger screens */
+	.swipe-hint,
+	.deck-actions,
+	.stamp,
+	.m-places {
+		display: none;
+	}
+
+	/* ───────── Mobile: a designed experience, not a squeezed desktop ───────── */
 	@media (max-width: 640px) {
-		.pass {
-			grid-template-columns: minmax(0, 1fr);
+		/* Hero: the full-screen story (MobileHero) replaces the desktop copy */
+		.hero {
+			padding: 0;
 		}
-		.pass-photo {
-			min-height: 200px;
-			border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+		.hero-copy {
+			display: none;
 		}
-		.stats dd {
-			font-size: 2.1rem;
+		.glow {
+			right: -40%;
+			top: auto;
+			bottom: -10%;
+			width: 120vw;
+			height: 120vw;
+			opacity: 0.6;
+		}
+
+		/* Places: the map gets its own moment */
+		.m-places {
+			display: block;
+			padding-top: 64px;
+		}
+		.m-places .mono {
+			margin: 0 0 10px;
+			color: var(--accent);
+		}
+		.m-places h2 {
+			font-size: clamp(2.5rem, 12vw, 3.2rem);
+			line-height: 0.95;
+			letter-spacing: -0.03em;
+		}
+		.m-places h2 em {
+			font-style: italic;
+			color: var(--accent);
+		}
+		.hero-map {
+			margin: 0 -16px;
+			-webkit-mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
+			mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
 		}
 		.note {
 			display: none;
+		}
+
+		/* Journeys header */
+		.journeys {
+			padding-top: 56px;
+		}
+		.section-head {
+			margin-bottom: 18px;
+			position: relative;
+		}
+		.swipe-hint {
+			display: block;
+			position: absolute;
+			right: 0;
+			top: 4px;
+			font-size: 1.35rem;
+			transform: rotate(-5deg);
+			animation: nudge 1.8s ease-in-out infinite;
+		}
+		@keyframes nudge {
+			25% {
+				transform: rotate(-5deg) translateX(-5px);
+			}
+			75% {
+				transform: rotate(-5deg) translateX(5px);
+			}
+		}
+
+		/* Compact boarding pass */
+		.pass {
+			grid-template-columns: minmax(0, 1fr);
+			box-shadow: 0 24px 44px -26px rgb(0 0 0 / 0.65);
+		}
+		.pass:hover {
+			transform: none;
+		}
+		.pass-photo {
+			min-height: 0;
+			aspect-ratio: 16 / 9;
+			border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+		}
+		.pass-main {
+			padding: 14px 18px 16px;
+		}
+		.pass-top {
+			justify-content: flex-end;
+			padding-bottom: 10px;
+		}
+		.pass-top span:first-child {
+			display: none;
+		}
+		.route-row {
+			margin: 10px 0;
+			gap: 12px;
+		}
+		.code {
+			font-size: 1.7rem;
+		}
+		.sub {
+			font-size: 0.72rem;
+		}
+		.pass h3 {
+			font-size: 1.65rem;
+		}
+		.excerpt {
+			font-size: 0.9rem;
+			margin: 6px 0 12px;
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+		}
+		.fields {
+			gap: 8px 22px;
+		}
+		.fields div:last-child {
+			display: none;
+		}
+		.pass-stub {
+			padding: 12px 18px;
+			gap: 14px;
+		}
+		.barcode {
+			min-height: 32px;
+		}
+
+		/* Tinder-style deck (enabled by script; without JS the passes just stack) */
+		.passes.is-deck {
+			display: block;
+			position: relative;
+			touch-action: pan-y;
+		}
+		.is-deck .pass {
+			position: absolute;
+			inset: 0 0 auto 0;
+			transform-origin: 50% 100%;
+			will-change: transform;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+		.is-deck .pass img {
+			pointer-events: none;
+			-webkit-user-drag: none;
+		}
+		.is-deck .pass:not(.is-top) {
+			pointer-events: none;
+			filter: brightness(0.85);
+		}
+		.is-deck .pass.is-top {
+			cursor: grab;
+		}
+		.is-deck .pass.is-top:active {
+			cursor: grabbing;
+		}
+
+		/* READ / NEXT stamps that appear while dragging */
+		.stamp {
+			display: block;
+			position: absolute;
+			top: 28px;
+			z-index: 5;
+			padding: 6px 14px;
+			border: 3px solid currentColor;
+			border-radius: 10px;
+			font-size: 1.5rem;
+			font-weight: 500;
+			letter-spacing: 0.14em;
+			background: rgb(0 0 0 / 0.25);
+			backdrop-filter: blur(4px);
+			opacity: 0;
+			pointer-events: none;
+		}
+		.stamp-read {
+			left: 20px;
+			color: #4ade80;
+			transform: rotate(-14deg);
+		}
+		.stamp-next {
+			right: 20px;
+			color: #ff7a45;
+			transform: rotate(14deg);
+		}
+
+		/* Deck buttons */
+		.deck-actions {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 28px;
+			margin-top: 8px;
+		}
+		.deck-btn {
+			display: grid;
+			place-items: center;
+			width: 60px;
+			height: 60px;
+			border-radius: 50%;
+			border: 1px solid var(--border);
+			background: var(--surface);
+			box-shadow: 0 14px 28px -14px rgb(0 0 0 / 0.6);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: transform 0.2s var(--ease);
+		}
+		.deck-btn:active {
+			transform: scale(0.88);
+		}
+		.deck-btn svg {
+			width: 26px;
+			height: 26px;
+			fill: none;
+			stroke-width: 2.4;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.deck-next svg {
+			stroke: #ff7a45;
+		}
+		.deck-read {
+			width: 68px;
+			height: 68px;
+			border-color: transparent;
+			background: var(--accent);
+			box-shadow: 0 16px 30px -12px var(--accent);
+		}
+		.deck-read svg {
+			stroke: #fff;
+		}
+		.pager-count {
+			color: var(--muted);
+			min-width: 64px;
+			text-align: center;
+		}
+		.pager-count b {
+			color: var(--text);
+			font-weight: 500;
+		}
+
+		/* Manifesto */
+		.manifesto {
+			padding-top: 88px;
+		}
+		blockquote {
+			font-size: 2.05rem;
+			max-width: 19ch;
 		}
 	}
 

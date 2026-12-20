@@ -22,17 +22,19 @@ interface Link {
 	icon: keyof typeof icons;
 	/** Section id on this page, used to highlight the link while it's in view. */
 	section?: string;
+	/** Short label for the mobile dock. */
+	dock?: string;
 }
 
 const onThisPage: Link[] = [
-	{ href: '/#journeys', label: 'Journeys', aria: 'Browse the journeys', icon: 'journeys', section: 'journeys' },
 	{ href: '/#places', label: 'Places', aria: 'See the places on the map', icon: 'places', section: 'places' },
-	{ href: '/#why', label: 'Why this journal', aria: 'Why this journal exists', icon: 'why', section: 'why' },
+	{ href: '/#journeys', label: 'Journeys', aria: 'Browse the journeys', icon: 'journeys', section: 'journeys' },
+	{ href: '/#why', label: 'Why this journal', aria: 'Why this journal exists', icon: 'why', section: 'why', dock: 'Why' },
 ];
 
 const elsewhere: Link[] = [
-	{ href: `${PORTFOLIO}/travel`, label: 'Photo gallery ↗', aria: 'Open my travel photo gallery', icon: 'gallery' },
-	{ href: PORTFOLIO, label: 'Portfolio ↗', aria: 'Go to my portfolio', icon: 'portfolio' },
+	{ href: `${PORTFOLIO}/travel`, label: 'Photo gallery ↗', aria: 'Open my travel photo gallery', icon: 'gallery', dock: 'Gallery' },
+	{ href: PORTFOLIO, label: 'Portfolio ↗', aria: 'Go to my portfolio', icon: 'portfolio', dock: 'Portfolio' },
 ];
 ---
 
@@ -76,6 +78,23 @@ const elsewhere: Link[] = [
 	</nav>
 </header>
 
+<!-- Mobile: thumb-reach dock with the same destinations -->
+<nav class="dock" aria-label="Quick navigation">
+	{
+		[...onThisPage, ...elsewhere].map((l, i) => (
+			<>
+				{i === onThisPage.length && <span class="dock-sep" aria-hidden="true" />}
+				<a href={l.href} class="dock-link" aria-label={l.aria} data-section={l.section}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d={icons[l.icon]} />
+					</svg>
+					<span>{l.dock ?? l.label}</span>
+				</a>
+			</>
+		))
+	}
+</nav>
+
 <script>
 	const btn = document.getElementById('themeToggle');
 	btn?.addEventListener('click', () => {
@@ -91,10 +110,10 @@ const elsewhere: Link[] = [
 	});
 
 	// Scroll-spy: highlight the icon for the section currently in view.
-	const links = [...document.querySelectorAll<HTMLAnchorElement>('.icon-link[data-section]')];
+	const links = [...document.querySelectorAll<HTMLAnchorElement>('a[data-section]')];
 	const sections = links
 		.map((a) => document.getElementById(a.dataset.section!))
-		.filter((s): s is HTMLElement => !!s);
+		.filter((s, i, all): s is HTMLElement => !!s && all.indexOf(s) === i);
 	const spy = () => {
 		const line = innerHeight * 0.4;
 		let current: string | null = null;
@@ -112,6 +131,22 @@ const elsewhere: Link[] = [
 	addEventListener('scroll', spy, { passive: true });
 	addEventListener('resize', spy);
 	spy();
+
+	// Mobile dock: tuck away while scrolling down, return on scroll up / near the ends.
+	const dock = document.querySelector<HTMLElement>('.dock');
+	let lastY = scrollY;
+	addEventListener(
+		'scroll',
+		() => {
+			if (!dock) return;
+			const y = scrollY;
+			const nearBottom = innerHeight + y > document.documentElement.scrollHeight - 80;
+			if (y < 120 || nearBottom || y < lastY - 6) dock.classList.remove('dock-hidden');
+			else if (y > lastY + 6) dock.classList.add('dock-hidden');
+			lastY = y;
+		},
+		{ passive: true },
+	);
 </script>
 
 <style>
@@ -299,27 +334,121 @@ const elsewhere: Link[] = [
 		transform: none;
 	}
 
-	@media (max-width: 520px) {
-		.brand-name,
-		.brand-divider {
+	/* ── Mobile dock ── */
+	.dock {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		.nav {
+			height: 60px;
+		}
+		.brand img {
+			width: 32px;
+			height: 32px;
+		}
+		.brand-name {
+			font-size: 1.2rem;
+		}
+		/* Only the theme toggle stays up top; everything else moves to the dock. */
+		.links > li:not(:last-child) {
 			display: none;
+		}
+		.tip {
+			display: none;
+		}
+
+		.dock {
+			position: fixed;
+			left: 50%;
+			bottom: calc(12px + env(safe-area-inset-bottom));
+			z-index: 60;
+			display: flex;
+			align-items: center;
+			gap: 2px;
+			padding: 6px;
+			width: max-content;
+			max-width: calc(100% - 24px);
+			transform: translateX(-50%);
+			border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+			border-radius: 22px;
+			background: color-mix(in srgb, var(--surface) 78%, transparent);
+			backdrop-filter: blur(18px) saturate(1.4);
+			-webkit-backdrop-filter: blur(18px) saturate(1.4);
+			box-shadow:
+				0 18px 40px -14px rgb(0 0 0 / 0.55),
+				inset 0 1px 0 rgb(255 255 255 / 0.05);
+			animation: dock-in 0.7s 0.2s var(--ease) backwards;
+			transition:
+				transform 0.45s var(--ease),
+				opacity 0.3s;
+		}
+		.dock.dock-hidden {
+			transform: translate(-50%, calc(100% + 28px));
+			opacity: 0;
+			pointer-events: none;
+		}
+		:global(html.is-loading) .dock {
+			animation-play-state: paused;
+		}
+		@keyframes dock-in {
+			from {
+				opacity: 0;
+				transform: translate(-50%, 24px);
+			}
+		}
+
+		.dock-sep {
+			width: 1px;
+			height: 26px;
+			margin: 0 3px;
+			background: var(--border);
+		}
+
+		.dock-link {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 3px;
+			min-width: 58px;
+			padding: 8px 6px 6px;
+			border-radius: 16px;
+			color: var(--muted);
+			text-decoration: none;
+			-webkit-tap-highlight-color: transparent;
+			transition:
+				color 0.25s,
+				background 0.25s,
+				transform 0.2s var(--ease);
+		}
+		.dock-link svg {
+			width: 21px;
+			height: 21px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.8;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.dock-link span {
+			font-family: var(--font-mono);
+			font-size: 0.56rem;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+		}
+		.dock-link:active {
+			transform: scale(0.92);
+		}
+		.dock-link.active {
+			color: var(--accent);
+			background: color-mix(in srgb, var(--accent) 14%, transparent);
 		}
 	}
 
-	@media (max-width: 480px) {
-		.links {
-			gap: 0;
-		}
-		.icon-link {
-			width: 32px;
-			height: 34px;
-		}
-		.icon-link svg {
-			width: 18px;
-			height: 18px;
-		}
-		.sep {
-			margin: 0 4px;
+	@media (max-width: 370px) {
+		.dock-link {
+			min-width: 50px;
 		}
 	}
 </style>

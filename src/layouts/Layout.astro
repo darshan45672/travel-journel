@@ -17,7 +17,9 @@ const {
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#f3eee4" media="(prefers-color-scheme: light)" />
 		<link rel="icon" href="/favicon.ico" sizes="any" />
 		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
 		<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -44,6 +46,8 @@ const {
 				try {
 					seen = sessionStorage.getItem('tj-preloaded') === '1';
 				} catch (e) {}
+				// `?nopreload` skips the preloader (handy while developing).
+				if (/[?&]nopreload\b/.test(location.search)) seen = true;
 				var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 				if (!seen && !reduce) {
 					root.classList.add('is-loading');
@@ -407,6 +411,31 @@ const {
 	}
 	.footer-links a:hover {
 		color: var(--accent);
+	}
+
+	@media (max-width: 640px) {
+		.site-footer {
+			margin-top: 96px;
+			padding: 56px 0 calc(116px + env(safe-area-inset-bottom));
+		}
+		.footer-sign {
+			margin-bottom: 40px;
+			font-size: clamp(2.6rem, 13vw, 3.4rem);
+		}
+		.footer-row {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 28px;
+		}
+		.footer-links {
+			display: grid;
+			grid-template-columns: repeat(3, auto);
+			justify-content: start;
+			gap: 12px 28px;
+		}
+		.footer-sep {
+			display: none;
+		}
 	}
 
 </style>

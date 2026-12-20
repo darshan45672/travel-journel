@@ -1,0 +1,609 @@
+---
+// Mobile-only hero: a glowing dotted 3D globe (cobe/WebGL) rising from the
+// bottom of the screen. It turns to each journey in turn, flight arcs pulse
+// from home, and you can drag it to spin.
+import type { Journey } from '../data/journeys';
+import { formatCoord } from '../data/journeys';
+
+interface Props {
+	journeys: Journey[];
+	totalDays: number;
+	countries: number;
+}
+
+const { journeys, totalDays, countries } = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// Home port for the flight arcs (Mangaluru).
+const HOME: [number, number] = [12.91, 74.86];
+
+// Deterministic starfield (seeded so it's identical on every build).
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const stars = Array.from({ length: 70 }, () => ({
+	x: rand() * 100,
+	y: 30 + rand() * 62,
+	s: rand() < 0.15 ? 2 : 1,
+	d: (rand() * 4).toFixed(2),
+	t: (2.5 + rand() * 3).toFixed(2),
+}));
+
+const places = journeys.map((j) => ({
+	id: j.slug,
+	code: j.code,
+	title: j.title,
+	place: j.place,
+	lat: j.lat,
+	lon: j.lon,
+	coords: formatCoord(j.lat, j.lon),
+	href: `#${j.slug}`,
+}));
+---
+
+<div class="g-hero" data-globe-hero>
+	<div class="g-stars" aria-hidden="true">
+		{
+			stars.map((st) => (
+				<i style={`left:${st.x.toFixed(2)}%;top:${st.y.toFixed(2)}%;--s:${st.s}px;--d:${st.d}s;--t:${st.t}s`} />
+			))
+		}
+	</div>
+	<div class="g-copy">
+		<p class="mono g-kicker">
+			<span class="g-dot"></span> Vol. 01 · {pad(journeys.length)} journeys · {pad(totalDays)} days · {pad(countries)} countries
+		</p>
+		<h1 class="g-title">
+			<span class="g-line"><span>The stories</span></span>
+			<span class="g-line"><span><em>behind</em> the</span></span>
+			<span class="g-line"><span>photos.</span></span>
+		</h1>
+		<div class="g-actions">
+			<a class="g-btn g-btn-primary" href="#journeys">Start reading <span aria-hidden="true">→</span></a>
+			<a class="g-btn g-btn-ghost" href="https://darshanbhandary.is-a.dev/travel">Gallery <span aria-hidden="true">↗</span></a>
+		</div>
+	</div>
+
+	<div class="g-stage">
+		<div class="g-halo" aria-hidden="true"></div>
+		<canvas
+			class="g-canvas"
+			data-globe
+			role="img"
+			aria-label={`3D globe showing ${places.map((p) => p.place).join(', ')}`}></canvas>
+
+		<span class="g-hint hand" aria-hidden="true">← drag to spin →</span>
+
+		<a class="g-chip" href={places[0].href} data-chip>
+			<span class="g-chip-code mono" data-chip-code>{places[0].code}</span>
+			<span class="g-chip-text">
+				<b data-chip-title>{places[0].title}</b>
+				<span class="mono" data-chip-coords>{places[0].place} · {places[0].coords}</span>
+			</span>
+			<span class="g-chip-arrow" aria-hidden="true">→</span>
+		</a>
+	</div>
+
+	<script type="application/json" data-globe-data set:html={JSON.stringify({ home: HOME, places })} />
+</div>
+
+<script>
+	import createGlobe, { type Globe } from 'cobe';
+
+	const hero = document.querySelector<HTMLElement>('[data-globe-hero]');
+	const canvas = hero?.querySelector<HTMLCanvasElement>('[data-globe]');
+
+	if (hero && canvas) {
+		const { home, places } = JSON.parse(hero.querySelector('[data-globe-data]')!.textContent || '{}') as {
+			home: [number, number];
+			places: { id: string; code: string; title: string; place: string; lat: number; lon: number; coords: string; href: string }[];
+		};
+		const chip = hero.querySelector<HTMLAnchorElement>('[data-chip]')!;
+		const chipCode = hero.querySelector<HTMLElement>('[data-chip-code]')!;
+		const chipTitle = hero.querySelector<HTMLElement>('[data-chip-title]')!;
+		const chipCoords = hero.querySelector<HTMLElement>('[data-chip-coords]')!;
+
+		const mq = matchMedia('(max-width: 640px)');
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const root = document.documentElement;
+
+		const TILT = -0.5;
+		// Rotation that brings [lat, lon] to face the viewer.
+		const focus = (lat: number, lon: number) => ({
+			phi: Math.PI - ((lon * Math.PI) / 180 - Math.PI / 2),
+			// Extra tilt lifts the focused place into the visible top of the globe.
+			theta: (lat * Math.PI) / 180 + TILT,
+		});
+
+		const palette = () =>
+			root.classList.contains('dark') ||
+			(!root.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches)
+				? {
+						dark: 1,
+						baseColor: [0.36, 0.37, 0.44] as [number, number, number],
+						glowColor: [0.85, 0.42, 0.26] as [number, number, number],
+						markerColor: [1, 0.5, 0.28] as [number, number, number],
+						arcColor: [1, 0.6, 0.36] as [number, number, number],
+						mapBrightness: 7,
+						diffuse: 1.6,
+					}
+				: {
+						dark: 0,
+						baseColor: [0.93, 0.89, 0.82] as [number, number, number],
+						glowColor: [0.98, 0.86, 0.78] as [number, number, number],
+						markerColor: [0.82, 0.32, 0.16] as [number, number, number],
+						arcColor: [0.82, 0.32, 0.16] as [number, number, number],
+						mapBrightness: 9,
+						diffuse: 1.1,
+					};
+
+		let globe: Globe | null = null;
+		let raf = 0;
+		let width = 0;
+
+		// Rotation state
+		const start = focus(places[0].lat, places[0].lon);
+		let phi = start.phi - 0.9; // begin turned away, then swing in
+		let theta = start.theta;
+		let target = start;
+		let idx = 0;
+		let lastCycle = 0;
+		let dragging = false;
+		let dragX = 0;
+		let dragPhi = 0;
+		let velocity = 0;
+		let lastInteract = -Infinity;
+		let t0 = 0;
+
+		const markers = () => [
+			{ location: home, size: 0.03, id: 'home' },
+			...places.map((p, i) => ({
+				location: [p.lat, p.lon] as [number, number],
+				size: i === idx ? 0.085 : 0.05,
+				id: p.id,
+			})),
+		];
+
+		const arcs = (t: number) =>
+			places
+				.filter((p) => Math.hypot(p.lat - home[0], p.lon - home[1]) > 3) // skip near-home hops
+				.map((p, i) => {
+					const s = ((t / 2600 + i * 0.35) % 1.4) - 0.2;
+					return {
+						from: home,
+						to: [p.lat, p.lon] as [number, number],
+						id: `arc-${p.id}`,
+						progress: [Math.max(0, s), Math.min(1, s + 0.45)] as [number, number],
+					};
+				});
+
+		const setChip = () => {
+			const p = places[idx];
+			chip.classList.remove('swap');
+			void chip.offsetWidth;
+			chip.classList.add('swap');
+			chip.href = p.href;
+			chipCode.textContent = p.code;
+			chipTitle.textContent = p.title;
+			chipCoords.textContent = `${p.place} · ${p.coords}`;
+		};
+
+		const build = () => {
+			width = canvas.offsetWidth;
+			const dpr = Math.min(2, devicePixelRatio || 1);
+			globe?.destroy();
+			globe = createGlobe(canvas, {
+				devicePixelRatio: dpr,
+				width: width * dpr,
+				height: width * dpr,
+				phi,
+				theta,
+				mapSamples: 20000,
+				markerElevation: 0.01,
+				arcWidth: 1.1,
+				arcHeight: 0.32,
+				scale: 1,
+				markers: markers(),
+				arcs: arcs(0),
+				...palette(),
+			});
+		};
+
+		const loop = (t: number) => {
+			if (!t0) t0 = t;
+			const since = t - lastInteract;
+
+			if (!dragging) {
+				// Cycle through journeys every 4.5s unless the user is playing with it.
+				if (!reduce && since > 5000 && t - lastCycle > 4500) {
+					lastCycle = t;
+					idx = (idx + 1) % places.length;
+					target = focus(places[idx].lat, places[idx].lon);
+					setChip();
+				}
+				if (since > 2500) {
+					// Ease toward the current journey (shortest way round).
+					let d = target.phi - phi;
+					d = Math.atan2(Math.sin(d), Math.cos(d));
+					phi += d * 0.035 + velocity;
+					theta += (target.theta - theta) * 0.035;
+				} else {
+					phi += velocity;
+				}
+				velocity *= 0.94;
+				phi += reduce ? 0 : 0.0006; // gentle idle drift
+			}
+
+			globe?.update({ phi, theta, markers: markers(), arcs: reduce ? arcs(1000) : arcs(t - t0) });
+			raf = requestAnimationFrame(loop);
+		};
+
+		// Drag to spin (horizontal only; vertical swipes still scroll the page)
+		let startY = 0;
+		let decided = false;
+		canvas.addEventListener('pointerdown', (e) => {
+			dragging = true;
+			decided = false;
+			dragX = e.clientX;
+			startY = e.clientY;
+			dragPhi = phi;
+			velocity = 0;
+			lastInteract = performance.now();
+			hero.classList.add('touched');
+		});
+		addEventListener(
+			'pointermove',
+			(e) => {
+				if (!dragging) return;
+				const dx = e.clientX - dragX;
+				if (!decided) {
+					if (Math.abs(e.clientY - startY) > Math.abs(dx) && Math.abs(e.clientY - startY) > 8) {
+						dragging = false;
+						return;
+					}
+					if (Math.abs(dx) > 6) decided = true;
+				}
+				const next = dragPhi + dx / (width * 0.55);
+				velocity = (next - phi) * 0.5;
+				phi = next;
+				lastInteract = performance.now();
+			},
+			{ passive: true },
+		);
+		const end = () => {
+			if (!dragging) return;
+			dragging = false;
+			lastInteract = performance.now();
+			canvas.classList.add('spun');
+		};
+		addEventListener('pointerup', end);
+		addEventListener('pointercancel', end);
+
+		// Only run on mobile, and only while the hero is on screen.
+		let visible = true;
+		const run = () => {
+			cancelAnimationFrame(raf);
+			if (mq.matches && visible && !document.hidden) {
+				if (!globe) {
+					build();
+					requestAnimationFrame(() => canvas.classList.add('ready'));
+				}
+				raf = requestAnimationFrame(loop);
+			}
+		};
+		const stop = () => cancelAnimationFrame(raf);
+		new IntersectionObserver(([e]) => {
+			visible = e.isIntersecting;
+			visible ? run() : stop();
+		}).observe(hero);
+		document.addEventListener('visibilitychange', () => (document.hidden ? stop() : run()));
+		mq.addEventListener('change', () => {
+			if (!mq.matches) {
+				stop();
+				globe?.destroy();
+				globe = null;
+			} else run();
+		});
+		addEventListener('resize', () => {
+			if (globe && Math.abs(canvas.offsetWidth - width) > 2) build();
+		});
+		// Re-colour on theme toggle.
+		new MutationObserver(() => globe?.update(palette())).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+		const begin = () => run();
+		if (root.classList.contains('is-loading')) addEventListener('preloader:done', begin, { once: true });
+		else begin();
+	}
+</script>
+
+<style>
+	.g-hero {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		.g-hero {
+			--ease: cubic-bezier(0.22, 1, 0.36, 1);
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			height: calc(100svh - 60px);
+			min-height: 620px;
+			max-height: 940px;
+			margin: 0 -16px;
+			padding: 28px 16px 0;
+			overflow: hidden;
+			isolation: isolate;
+		}
+
+		/* Starfield (dark theme only) */
+		.g-stars {
+			position: absolute;
+			inset: 0;
+			z-index: 0;
+			pointer-events: none;
+			display: none;
+		}
+		:global(html.dark) .g-stars {
+			display: block;
+		}
+		.g-stars i {
+			position: absolute;
+			width: var(--s);
+			height: var(--s);
+			border-radius: 50%;
+			background: #fff;
+			opacity: 0.15;
+			animation: g-twinkle var(--t) var(--d) ease-in-out infinite;
+		}
+		@keyframes g-twinkle {
+			50% {
+				opacity: 0.85;
+			}
+		}
+
+		/* Copy */
+		.g-copy {
+			position: relative;
+			z-index: 3;
+		}
+		.g-kicker {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			margin: 0 0 16px;
+			font-size: 0.6rem;
+			color: var(--muted);
+		}
+		.g-dot {
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			background: var(--accent);
+			box-shadow: 0 0 0 4px var(--accent-glow);
+			animation: g-dot 1.6s ease-in-out infinite;
+		}
+		@keyframes g-dot {
+			50% {
+				box-shadow: 0 0 0 7px transparent;
+			}
+		}
+
+		.g-title {
+			margin: 0;
+			font-family: var(--font-display);
+			font-weight: 400;
+			font-size: clamp(3.4rem, 19vw, 5.2rem);
+			line-height: 0.88;
+			letter-spacing: -0.04em;
+		}
+		.g-title em {
+			font-style: italic;
+			color: var(--accent);
+			padding-right: 0.04em;
+		}
+		.g-line {
+			display: block;
+			overflow: hidden;
+			padding-bottom: 0.07em;
+		}
+		.g-line > span {
+			display: inline-block;
+			animation: g-rise 1.1s var(--ease) both;
+		}
+		.g-line:nth-child(2) > span {
+			animation-delay: 0.1s;
+		}
+		.g-line:nth-child(3) > span {
+			animation-delay: 0.2s;
+		}
+		@keyframes g-rise {
+			from {
+				transform: translateY(105%) rotate(4deg);
+			}
+		}
+
+		.g-actions {
+			display: grid;
+			grid-template-columns: 1.4fr 1fr;
+			gap: 10px;
+			margin-top: 22px;
+			animation: g-fade 0.9s 0.35s var(--ease) both;
+		}
+		.g-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			padding: 14px 12px;
+			border-radius: 999px;
+			font-weight: 500;
+			font-size: 0.94rem;
+			text-decoration: none;
+			-webkit-tap-highlight-color: transparent;
+			transition: transform 0.2s var(--ease);
+		}
+		.g-btn:active {
+			transform: scale(0.96);
+		}
+		.g-btn-primary {
+			background: var(--text);
+			color: var(--bg);
+			box-shadow: 0 14px 30px -12px var(--accent);
+		}
+		.g-btn-ghost {
+			border: 1px solid var(--border);
+			background: color-mix(in srgb, var(--surface) 60%, transparent);
+		}
+
+		:global(html.is-loading) .g-line > span,
+		:global(html.is-loading) .g-actions,
+		:global(html.is-loading) .g-chip {
+			animation-play-state: paused;
+		}
+
+		/* Globe rising from the bottom edge */
+		.g-stage {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			top: 0;
+			z-index: 1;
+			pointer-events: none;
+		}
+		.g-canvas {
+			position: absolute;
+			left: 50%;
+			bottom: calc(-0.5 * min(135vw, 640px) + 205px);
+			width: min(135vw, 640px);
+			aspect-ratio: 1;
+			transform: translateX(-50%) scale(0.92);
+			opacity: 0;
+			pointer-events: auto;
+			touch-action: pan-y;
+			cursor: grab;
+			transition:
+				opacity 1.6s ease,
+				transform 1.8s var(--ease);
+		}
+		.g-canvas.ready {
+			opacity: 1;
+			transform: translateX(-50%) scale(1);
+		}
+		.g-canvas:active {
+			cursor: grabbing;
+		}
+
+		.g-halo {
+			position: absolute;
+			left: 50%;
+			bottom: calc(-0.5 * min(135vw, 640px) + 205px);
+			width: min(150vw, 700px);
+			aspect-ratio: 1;
+			transform: translate(-50%, 4%);
+			border-radius: 50%;
+			background: radial-gradient(circle, var(--accent-glow) 0%, transparent 62%);
+			filter: blur(30px);
+			opacity: 0.9;
+		}
+
+		.g-hint {
+			position: absolute;
+			left: 50%;
+			bottom: calc(176px + env(safe-area-inset-bottom));
+			transform: translateX(-50%) rotate(-3deg);
+			font-size: 1.25rem;
+			white-space: nowrap;
+			opacity: 0.9;
+			transition: opacity 0.5s;
+			animation: g-sway 2.4s ease-in-out infinite;
+		}
+		.g-hero.touched .g-hint {
+			opacity: 0;
+		}
+		@keyframes g-sway {
+			50% {
+				transform: translateX(calc(-50% + 6px)) rotate(-3deg);
+			}
+		}
+
+		/* Current-journey chip floating over the globe */
+		.g-chip {
+			position: absolute;
+			left: 16px;
+			right: 16px;
+			bottom: calc(100px + env(safe-area-inset-bottom));
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			padding: 8px 14px 8px 8px;
+			border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+			border-radius: 16px;
+			background: color-mix(in srgb, var(--surface) 62%, transparent);
+			backdrop-filter: blur(18px) saturate(1.3);
+			-webkit-backdrop-filter: blur(18px) saturate(1.3);
+			box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.6);
+			color: var(--text);
+			text-decoration: none;
+			pointer-events: auto;
+			animation: g-fade 0.9s 0.55s var(--ease) both;
+		}
+		.g-chip.swap .g-chip-text,
+		.g-chip.swap .g-chip-code {
+			animation: g-swap 0.6s var(--ease);
+		}
+		@keyframes g-swap {
+			from {
+				opacity: 0;
+				transform: translateY(8px);
+			}
+		}
+		.g-chip-code {
+			display: grid;
+			place-items: center;
+			width: 46px;
+			height: 46px;
+			border-radius: 11px;
+			background: var(--accent);
+			color: #fff;
+			font-size: 0.78rem;
+			font-weight: 500;
+		}
+		.g-chip-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			min-width: 0;
+		}
+		.g-chip-text b {
+			font-family: var(--font-display);
+			font-weight: 400;
+			font-size: 1.2rem;
+			line-height: 1.15;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.g-chip-text .mono {
+			font-size: 0.56rem;
+			color: var(--muted);
+		}
+		.g-chip-arrow {
+			opacity: 0.7;
+		}
+
+		@keyframes g-fade {
+			from {
+				opacity: 0;
+				transform: translateY(14px);
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.g-line > span,
+			.g-hint {
+				animation: none;
+			}
+		}
+	}
+</style>
