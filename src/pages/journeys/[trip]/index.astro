@@ -1,0 +1,728 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../../layouts/Layout.astro';
+import Plane from '../../../components/Plane.astro';
+import TripRoute from '../../../components/TripRoute.astro';
+import { PLANE_VIEWBOX } from '../../../data/plane';
+import {
+	getTrips,
+	getDays,
+	formatRange,
+	formatCoord,
+	dayHref,
+	tripHref,
+	readingTime,
+	type TripEntry,
+} from '../../../data/journeys';
+import '../../../styles/prose.css';
+
+export async function getStaticPaths() {
+	const trips = await getTrips();
+	return trips.map((trip, i) => ({
+		params: { trip: trip.id },
+		props: { trip, index: i, next: trips[(i + 1) % trips.length] },
+	}));
+}
+
+interface Props {
+	trip: TripEntry;
+	index: number;
+	next: TripEntry;
+}
+
+const { trip, index, next } = Astro.props;
+const t = trip.data;
+const days = await getDays(trip.id);
+const { Content } = await render(trip);
+const pad = (n: number) => String(n).padStart(2, '0');
+const dates = formatRange(t.start, t.end);
+const first = days[0];
+const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
+---
+
+<Layout title={`${t.title} — Travel Journal`} description={t.excerpt}>
+	<article class="trip">
+		<!-- ───────── Cover ───────── -->
+		<header class="t-cover">
+			<div class="t-cover-media" style={`view-transition-name: cover-${trip.id}`}>
+				<img src={t.cover.src} alt={t.cover.alt} width="1600" height="1000" fetchpriority="high" />
+			</div>
+			<div class="t-cover-shade" aria-hidden="true"></div>
+
+			<div class="container t-cover-inner">
+				<nav class="t-crumbs mono reveal" aria-label="Breadcrumb">
+					<a href="/#journeys">← Journeys</a>
+					<span aria-hidden="true">/</span>
+					<span>Nº {pad(index + 1)}</span>
+				</nav>
+				<p class="t-kicker mono reveal" style="--delay:.05s">
+					<span class="t-kind">{t.kind}</span>
+					{t.place === t.country ? t.place : `${t.place}, ${t.country}`}
+				</p>
+				<h1 class="t-title reveal" style="--delay:.1s">{t.title}</h1>
+
+				<dl class="t-strip reveal" style="--delay:.18s">
+					<div class="t-route">
+						<dt class="mono">Route</dt>
+						<dd>
+							<span>HOME</span>
+							<svg viewBox={PLANE_VIEWBOX} aria-hidden="true"><Plane /></svg>
+							<span class="t-code">{t.code}</span>
+						</dd>
+					</div>
+					<div><dt class="mono">Days</dt><dd>{pad(days.length)}</dd></div>
+					<div><dt class="mono">Dates</dt><dd>{dates}</dd></div>
+					<div><dt class="mono">Coords</dt><dd>{formatCoord(t.lat, t.lon)}</dd></div>
+				</dl>
+			</div>
+
+			{t.cover.caption && <p class="t-caption mono">↑ {t.cover.caption}</p>}
+		</header>
+
+		<!-- ───────── Overview ───────── -->
+		<section class="container t-intro">
+			<div class="t-overview">
+				<p class="mono t-label reveal">The trip</p>
+				<div class="prose reveal">
+					<Content />
+				</div>
+			</div>
+
+			<aside class="t-glance reveal" style="--delay:.1s" aria-label="At a glance">
+				<div class="glance-top mono">
+					<span>At a glance</span>
+					<span class="glance-kind">{t.kind}</span>
+				</div>
+				<div class="glance-route">
+					<div>
+						<span class="mono">From</span>
+						<strong>HOME</strong>
+					</div>
+					<span class="glance-line" aria-hidden="true"></span>
+					<div class="to">
+						<span class="mono">To</span>
+						<strong>{t.code}</strong>
+					</div>
+				</div>
+				<dl class="glance-fields">
+					<div><dt class="mono">Days</dt><dd>{pad(days.length)}</dd></div>
+					<div><dt class="mono">Stops</dt><dd>{pad(new Set(days.map((d) => d.data.place)).size)}</dd></div>
+					<div class="wide"><dt class="mono">Dates</dt><dd>{dates}</dd></div>
+				</dl>
+				<div class="glance-map">
+					<TripRoute
+						stops={days.map((d) => ({
+							day: d.data.day,
+							lat: d.data.lat,
+							lon: d.data.lon,
+							place: d.data.place,
+							href: dayHref(trip.id, d.data.day),
+						}))}
+					/>
+				</div>
+				{
+					first && (
+						<a class="glance-cta" href={dayHref(trip.id, first.data.day)}>
+							<span>Start with Day 01</span>
+							<span aria-hidden="true">→</span>
+						</a>
+					)
+				}
+			</aside>
+		</section>
+
+		<!-- ───────── Itinerary ───────── -->
+		<section class="container t-itinerary" id="itinerary">
+			<header class="t-section-head reveal">
+				<h2>The itinerary <sup class="mono">({pad(days.length)})</sup></h2>
+				<p class="mono">Day by day</p>
+			</header>
+
+			<ol class="stops">
+				{
+					days.map((d, i) => (
+						<li class="stop reveal" style={`--delay:${Math.min(i, 4) * 0.05}s`}>
+							<a href={dayHref(trip.id, d.data.day)} class="stop-link">
+								<span class="stop-num" aria-hidden="true">
+									{pad(d.data.day)}
+								</span>
+								<span class="stop-rail" aria-hidden="true">
+									<i />
+								</span>
+								<span class="stop-media" style={`view-transition-name: ${vtDay(d.id)}`}>
+									<img src={d.data.cover.src} alt={d.data.cover.alt} width="480" height="320" loading="lazy" />
+								</span>
+								<span class="stop-body">
+									<span class="mono stop-meta">
+										Day {pad(d.data.day)} · {d.data.place} · {readingTime(d.body)} min read
+									</span>
+									<span class="stop-title">{d.data.title}</span>
+									<span class="stop-summary">{d.data.summary}</span>
+								</span>
+								<span class="stop-go" aria-hidden="true">
+									→
+								</span>
+							</a>
+						</li>
+					))
+				}
+			</ol>
+		</section>
+
+		<!-- ───────── Next journey ───────── -->
+		{
+			next.id !== trip.id && (
+				<section class="container t-next reveal">
+					<a class="next-card" href={tripHref(next.id)}>
+						<img src={next.data.cover.src} alt="" width="1200" height="500" loading="lazy" style={`view-transition-name: cover-${next.id}`} />
+						<span class="next-shade" aria-hidden="true" />
+						<span class="next-body">
+							<span class="mono">Next journey · {next.data.code}</span>
+							<span class="next-title">{next.data.title}</span>
+							<span class="next-go">
+								Continue <span aria-hidden="true">→</span>
+							</span>
+						</span>
+					</a>
+				</section>
+			)
+		}
+	</article>
+</Layout>
+
+<style>
+	/* ───────── Cover ───────── */
+	.t-cover {
+		position: relative;
+		min-height: min(88vh, 860px);
+		display: flex;
+		align-items: flex-end;
+		overflow: hidden;
+		color: #fff;
+		isolation: isolate;
+	}
+	.t-cover-media {
+		position: absolute;
+		inset: 0;
+		z-index: -2;
+	}
+	.t-cover-media img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		animation: t-push 14s ease-out both;
+	}
+	@keyframes t-push {
+		from {
+			transform: scale(1.12);
+		}
+	}
+	:global(html.is-loading) .t-cover-media img {
+		animation-play-state: paused;
+	}
+	.t-cover-shade {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background:
+			linear-gradient(180deg, rgb(0 0 0 / 0.45) 0%, transparent 28%),
+			linear-gradient(0deg, rgb(8 8 10 / 0.94) 0%, rgb(8 8 10 / 0.55) 38%, transparent 70%);
+	}
+	.t-cover-inner {
+		padding: 120px 0 clamp(40px, 6vw, 72px);
+	}
+
+	.t-crumbs {
+		display: flex;
+		gap: 10px;
+		margin-bottom: 28px;
+		color: rgb(255 255 255 / 0.75);
+		font-size: 0.66rem;
+	}
+	.t-crumbs a {
+		text-decoration: none;
+		transition: color 0.2s;
+	}
+	.t-crumbs a:hover {
+		color: #ff7a45;
+	}
+
+	.t-kicker {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 0 0 16px;
+		color: rgb(255 255 255 / 0.85);
+	}
+	.t-kind {
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: #ff7a45;
+		color: #fff;
+	}
+
+	.t-title {
+		margin: 0;
+		max-width: 14ch;
+		font-family: var(--font-display);
+		font-weight: 400;
+		font-size: clamp(3.2rem, 9vw, 8.5rem);
+		line-height: 0.9;
+		letter-spacing: -0.035em;
+		text-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
+	}
+
+	.t-strip {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14px 44px;
+		margin: 40px 0 0;
+		padding-top: 22px;
+		border-top: 1px solid rgb(255 255 255 / 0.2);
+	}
+	.t-strip div {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 4px;
+	}
+	.t-strip dt {
+		font-size: 0.6rem;
+		color: rgb(255 255 255 / 0.6);
+	}
+	.t-strip dd {
+		margin: 0;
+		font-family: var(--font-mono);
+		font-size: 0.95rem;
+	}
+	.t-route dd {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.t-route svg {
+		width: 26px;
+		height: 22px;
+		color: #fff;
+	}
+	.t-code {
+		color: #ff7a45;
+	}
+
+	.t-caption {
+		position: absolute;
+		right: 24px;
+		bottom: 18px;
+		margin: 0;
+		font-size: 0.6rem;
+		color: rgb(255 255 255 / 0.6);
+	}
+
+	/* ───────── Overview ───────── */
+	.t-intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 340px;
+		gap: clamp(40px, 6vw, 96px);
+		padding-top: clamp(64px, 8vw, 110px);
+		align-items: start;
+	}
+	.t-label {
+		margin: 0 0 22px;
+		color: var(--accent);
+	}
+
+	.t-glance {
+		position: sticky;
+		top: 96px;
+		padding: 22px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.5);
+	}
+	.glance-top {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.62rem;
+		color: var(--muted);
+		padding-bottom: 14px;
+		border-bottom: 1px dashed var(--border);
+	}
+	.glance-kind {
+		color: var(--accent);
+	}
+	.glance-route {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 14px;
+		margin: 18px 0;
+	}
+	.glance-route div {
+		display: flex;
+		flex-direction: column;
+	}
+	.glance-route .to {
+		text-align: right;
+	}
+	.glance-route .mono {
+		font-size: 0.58rem;
+		color: var(--muted);
+	}
+	.glance-route strong {
+		font-family: var(--font-mono);
+		font-weight: 500;
+		font-size: 1.8rem;
+		line-height: 1.1;
+	}
+	.glance-route .to strong {
+		color: var(--accent);
+	}
+	.glance-line {
+		border-top: 1.5px dashed var(--border);
+	}
+	.glance-fields {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px;
+		margin: 0 0 20px;
+		padding-top: 16px;
+		border-top: 1px dashed var(--border);
+	}
+	.glance-fields div {
+		display: flex;
+		flex-direction: column-reverse;
+	}
+	.glance-fields .wide {
+		grid-column: 1 / -1;
+	}
+	.glance-fields dt {
+		font-size: 0.58rem;
+		color: var(--muted);
+	}
+	.glance-fields dd {
+		margin: 0;
+		font-family: var(--font-mono);
+		font-size: 0.9rem;
+	}
+	.glance-map {
+		margin: 0 0 18px;
+	}
+	.glance-cta {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 14px 16px;
+		border-radius: 12px;
+		background: var(--text);
+		color: var(--bg);
+		text-decoration: none;
+		font-weight: 500;
+		transition:
+			background 0.3s,
+			color 0.3s;
+	}
+	.glance-cta:hover {
+		background: var(--accent);
+		color: #fff;
+	}
+
+	/* ───────── Itinerary ───────── */
+	.t-itinerary {
+		padding-top: clamp(80px, 10vw, 140px);
+	}
+	.t-section-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 20px;
+		padding-bottom: 20px;
+		border-bottom: 1px solid var(--border);
+	}
+	.t-section-head h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-weight: 400;
+		font-size: clamp(2.4rem, 5.5vw, 4.4rem);
+		line-height: 1;
+		letter-spacing: -0.02em;
+	}
+	.t-section-head sup {
+		font-size: 0.8rem;
+		color: var(--accent);
+		vertical-align: top;
+	}
+	.t-section-head p {
+		margin: 0;
+		color: var(--muted);
+	}
+
+	.stops {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.stop-link {
+		display: grid;
+		grid-template-columns: 90px 28px 220px minmax(0, 1fr) 40px;
+		align-items: center;
+		gap: 24px;
+		padding: 26px 0;
+		border-bottom: 1px solid var(--border);
+		text-decoration: none;
+		color: inherit;
+	}
+	.stop-num {
+		font-family: var(--font-display);
+		font-size: 3.6rem;
+		line-height: 1;
+		color: var(--muted);
+		transition: color 0.3s;
+	}
+	.stop-rail {
+		position: relative;
+		align-self: stretch;
+		display: grid;
+		place-items: center;
+	}
+	.stop-rail::before {
+		content: '';
+		position: absolute;
+		top: -27px;
+		bottom: -27px;
+		left: 50%;
+		border-left: 1.5px dashed var(--border);
+	}
+	.stop:first-child .stop-rail::before {
+		top: 50%;
+	}
+	.stop:last-child .stop-rail::before {
+		bottom: 50%;
+	}
+	.stop-rail i {
+		position: relative;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--bg);
+		border: 2px solid var(--accent);
+		transition:
+			background 0.3s,
+			transform 0.3s var(--ease);
+	}
+	.stop-media {
+		overflow: hidden;
+		border-radius: 12px;
+		aspect-ratio: 3 / 2;
+		background: var(--surface-2);
+	}
+	.stop-media img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 1s var(--ease);
+	}
+	.stop-body {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.stop-meta {
+		font-size: 0.62rem;
+		color: var(--accent);
+	}
+	.stop-title {
+		font-family: var(--font-display);
+		font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+		line-height: 1.05;
+	}
+	.stop-summary {
+		color: var(--muted);
+		max-width: 56ch;
+	}
+	.stop-go {
+		font-size: 1.4rem;
+		color: var(--muted);
+		transition:
+			transform 0.3s var(--ease),
+			color 0.3s;
+	}
+	.stop-link:hover .stop-num,
+	.stop-link:hover .stop-go {
+		color: var(--accent);
+	}
+	.stop-link:hover .stop-go {
+		transform: translateX(6px);
+	}
+	.stop-link:hover .stop-rail i {
+		background: var(--accent);
+		transform: scale(1.3);
+	}
+	.stop-link:hover .stop-media img {
+		transform: scale(1.06);
+	}
+
+	/* ───────── Next journey ───────── */
+	.t-next {
+		padding-top: clamp(80px, 10vw, 140px);
+	}
+	.next-card {
+		position: relative;
+		display: block;
+		height: clamp(260px, 32vw, 420px);
+		border-radius: calc(var(--radius) * 1.4);
+		overflow: hidden;
+		color: #fff;
+		text-decoration: none;
+		isolation: isolate;
+	}
+	.next-card img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		z-index: -2;
+		transition: transform 1.4s var(--ease);
+	}
+	.next-card:hover img {
+		transform: scale(1.05);
+	}
+	.next-shade {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: linear-gradient(90deg, rgb(8 8 10 / 0.85), rgb(8 8 10 / 0.2) 70%);
+	}
+	.next-body {
+		position: absolute;
+		left: clamp(24px, 4vw, 56px);
+		bottom: clamp(24px, 4vw, 48px);
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.next-body .mono {
+		color: #ff7a45;
+	}
+	.next-title {
+		font-family: var(--font-display);
+		font-size: clamp(2.4rem, 5vw, 4.4rem);
+		line-height: 0.95;
+		letter-spacing: -0.02em;
+	}
+	.next-go {
+		display: inline-flex;
+		gap: 8px;
+		font-weight: 500;
+	}
+	.next-go span {
+		transition: transform 0.3s var(--ease);
+	}
+	.next-card:hover .next-go span {
+		transform: translateX(6px);
+	}
+
+	/* ───────── Responsive ───────── */
+	@media (max-width: 960px) {
+		.t-intro {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.t-glance {
+			position: static;
+			order: -1;
+		}
+		.stop-link {
+			grid-template-columns: 64px 24px 160px minmax(0, 1fr);
+		}
+		.stop-go {
+			display: none;
+		}
+		.stop-num {
+			font-size: 2.8rem;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.t-cover {
+			min-height: min(calc(100svh - 60px), 820px);
+		}
+		.t-cover-inner {
+			/* Clear the floating dock */
+			padding-bottom: calc(96px + env(safe-area-inset-bottom));
+		}
+		.t-crumbs {
+			margin-bottom: 18px;
+		}
+		.t-title {
+			font-size: clamp(3rem, 15vw, 4.4rem);
+		}
+		.t-strip {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 16px 20px;
+			margin-top: 28px;
+		}
+		.t-strip .t-route {
+			grid-column: 1 / -1;
+		}
+		.t-strip div:last-child {
+			display: none;
+		}
+		.t-caption {
+			display: none;
+		}
+
+		.t-intro {
+			padding-top: 40px;
+			gap: 36px;
+		}
+
+		.stop-link {
+			grid-template-columns: 22px minmax(0, 1fr);
+			grid-template-areas:
+				'rail media'
+				'rail body';
+			gap: 12px 16px;
+			padding: 22px 0;
+			border-bottom: 0;
+		}
+		.stop-num {
+			display: none;
+		}
+		.stop-rail {
+			grid-area: rail;
+			place-items: start center;
+			padding-top: 8px;
+		}
+		.stop-rail::before {
+			top: 0;
+			bottom: -22px;
+		}
+		.stop:first-child .stop-rail::before {
+			top: 14px;
+		}
+		.stop:last-child .stop-rail::before {
+			bottom: auto;
+			height: 14px;
+		}
+		.stop-media {
+			grid-area: media;
+			aspect-ratio: 16 / 9;
+		}
+		.stop-body {
+			grid-area: body;
+		}
+		.stop-title {
+			font-size: 1.7rem;
+		}
+
+		.next-card {
+			height: 300px;
+		}
+		.next-shade {
+			background: linear-gradient(0deg, rgb(8 8 10 / 0.9), rgb(8 8 10 / 0.15) 75%);
+		}
+	}
+</style>

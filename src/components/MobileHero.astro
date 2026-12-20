@@ -36,7 +36,7 @@ const places = journeys.map((j) => ({
 	lat: j.lat,
 	lon: j.lon,
 	coords: formatCoord(j.lat, j.lon),
-	href: `#${j.slug}`,
+	href: j.href,
 }));
 ---
 

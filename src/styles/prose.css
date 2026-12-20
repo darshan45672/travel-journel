@@ -1,0 +1,154 @@
+/* Long-form reading styles for trip overviews and day entries. */
+
+.prose {
+	--measure: 64ch;
+	font-size: clamp(1.04rem, 1.1vw + 0.7rem, 1.16rem);
+	line-height: 1.8;
+	color: color-mix(in srgb, var(--text) 88%, var(--muted));
+}
+
+.prose > * {
+	max-width: var(--measure);
+}
+
+.prose p {
+	margin: 0 0 1.35em;
+}
+
+/* Drop cap on the first paragraph of the story (never the lede or the placeholder pill) */
+.prose > p:not(.draft-note):not(.d-lede):first-of-type::first-letter,
+.prose > .d-lede + p:not(.draft-note)::first-letter,
+.prose > .draft-note + p::first-letter {
+	float: left;
+	margin: 0.08em 0.12em 0 0;
+	font-family: var(--font-display);
+	font-size: 4.6em;
+	line-height: 0.78;
+	color: var(--accent);
+}
+
+.prose a {
+	color: var(--text);
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 3px;
+}
+
+.prose h2,
+.prose h3 {
+	font-family: var(--font-display);
+	font-weight: 400;
+	line-height: 1.1;
+	letter-spacing: -0.015em;
+	color: var(--text);
+	margin: 1.8em 0 0.5em;
+}
+.prose h2 {
+	font-size: 2.1em;
+}
+.prose h3 {
+	font-size: 1.6em;
+}
+
+/* Pull quote */
+.prose blockquote {
+	position: relative;
+	margin: 2em 0;
+	padding: 0.2em 0 0.2em 1.1em;
+	border-left: 2px solid var(--accent);
+	font-family: var(--font-display);
+	font-style: italic;
+	font-size: 1.75em;
+	line-height: 1.2;
+	color: var(--text);
+}
+.prose blockquote p {
+	margin: 0;
+}
+
+/* Photos break out wider than the text column */
+.prose figure {
+	max-width: none;
+	margin: 2.4em 0;
+	margin-inline: clamp(-80px, -6vw, 0px);
+}
+.prose figure img {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	height: auto;
+	/* Portrait shots stay within the screen instead of towering over the text */
+	max-height: min(82vh, 860px);
+	margin-inline: auto;
+	border-radius: 14px;
+	background: var(--surface-2);
+}
+.prose figure:has(img) figcaption {
+	text-align: center;
+}
+.prose figcaption {
+	margin-top: 10px;
+	padding-left: 2px;
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+.prose figcaption::before {
+	content: '↑ ';
+	color: var(--accent);
+}
+
+.prose ul,
+.prose ol {
+	padding-left: 1.2em;
+	margin: 0 0 1.35em;
+}
+.prose li::marker {
+	color: var(--accent);
+}
+
+.prose hr {
+	border: 0;
+	margin: 2.4em 0;
+	text-align: center;
+}
+.prose hr::after {
+	content: '✦ ✦ ✦';
+	color: var(--accent);
+	letter-spacing: 0.6em;
+}
+
+/* Marks placeholder content so it's never mistaken for the real story */
+.prose .draft-note {
+	display: inline-block;
+	margin: 0 0 1.6em;
+	padding: 6px 14px;
+	border: 1px dashed var(--accent);
+	border-radius: 999px;
+	font-family: var(--font-mono);
+	font-size: 0.66rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 8%, transparent);
+	line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+	.prose figure {
+		margin-inline: -16px;
+	}
+	.prose figure img {
+		width: 100%;
+		object-fit: cover;
+		border-radius: 0;
+	}
+	.prose figcaption {
+		padding-inline: 16px;
+	}
+	.prose blockquote {
+		font-size: 1.5em;
+	}
+}

@@ -89,10 +89,10 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 			<div class="passes" data-carousel>
 				{
 					journeys.map((j, i) => (
-						<article class="pass reveal" id={j.slug} style={`--delay:${i * 0.06}s`} data-href={`#${j.slug}`}>
+						<article class="pass reveal" id={j.slug} style={`--delay:${i * 0.06}s`} data-href={j.href}>
 							<span class="stamp stamp-read mono" aria-hidden="true">Read</span>
 							<span class="stamp stamp-next mono" aria-hidden="true">Next</span>
-							<div class="pass-photo">
+							<div class="pass-photo" style={`view-transition-name: cover-${j.slug}`}>
 								<img src={j.image} alt={j.alt} width="640" height="480" loading="lazy" />
 								<span class="pass-no mono">Nº {pad(i + 1)}</span>
 							</div>
@@ -134,7 +134,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 
 							<div class="pass-stub">
 								<div class="barcode" aria-hidden="true" />
-								<a class="board" href={`#${j.slug}`}>
+								<a class="board" href={j.href}>
 									<span class="mono">Read journal</span>
 									<span class="board-arrow" aria-hidden="true">→</span>
 								</a>
