@@ -1,0 +1,378 @@
+---
+// Stylised dot-matrix atlas of South & Southeast Asia with journey pins.
+// Coastlines are deliberately rough — this is decoration, not navigation.
+import type { Journey } from '../data/journeys';
+import { formatCoord } from '../data/journeys';
+
+interface Props {
+	journeys: Journey[];
+}
+
+const { journeys } = Astro.props;
+
+// Equirectangular projection over lon 69→107, lat 23→-6.
+const LON0 = 69;
+const LAT0 = 23;
+const S = 13.5;
+const W = (107 - LON0) * S;
+const H = (LAT0 + 6) * S;
+const px = (lon: number, lat: number) => [(lon - LON0) * S, (LAT0 - lat) * S] as const;
+
+const toPath = (pts: [number, number][]) =>
+	pts
+		.map(([lon, lat], i) => {
+			const [x, y] = px(lon, lat);
+			return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+		})
+		.join(' ') + ' Z';
+
+const land = [
+	// Indian subcontinent
+	[
+		[68, 23.5], [70.2, 22.6], [72.6, 21.3], [72.8, 19], [73.4, 16.5], [74.1, 14.6], [74.8, 12.9],
+		[75.7, 11.2], [76.3, 9.6], [77.5, 8.1], [78.2, 8.9], [79.3, 10.3], [79.8, 11.8], [80.3, 13.1],
+		[80.1, 15.5], [82.3, 16.6], [84.2, 18.2], [86.5, 19.9], [87.1, 21.5], [88.6, 21.7], [90.4, 22.1],
+		[91.8, 22.4], [92.3, 20.6], [93.7, 19], [94.3, 16.3], [95.4, 15.8], [97.6, 16.6], [98.2, 13.4],
+		[98.6, 10], [98.3, 8], [100.1, 6.5], [100.3, 4.1], [101.3, 2.8], [103.5, 1.3], [104.2, 1.5],
+		[103.4, 3.6], [103.4, 5.4], [102.2, 6.2], [101, 6.9], [100, 9.4], [99.2, 10.6], [100, 13.4],
+		[101, 12.7], [102.6, 12.1], [103.6, 10.5], [104.8, 8.7], [106.6, 10.4], [108, 11], [108, 24], [68, 24],
+	],
+	// Sri Lanka
+	[[79.9, 9.8], [80.4, 9.6], [81.2, 8.5], [81.9, 7], [81.6, 6.2], [80.6, 5.9], [79.9, 6.9], [79.8, 8.2]],
+	// Sumatra
+	[
+		[95.3, 5.6], [97.5, 5.2], [100.3, 2.5], [103.7, -1], [106, -3], [106, -5.9], [104.5, -5.9],
+		[102.3, -4], [100.4, -1], [98.6, 1.7], [96, 4.2],
+	],
+	// Borneo edge
+	[[108, 1.5], [109, 1.9], [109.6, -1], [108, -2]],
+	// Andaman islands
+	[[92.6, 13.6], [92.9, 13.4], [92.8, 11.6], [92.5, 11.8]],
+] as [number, number][][];
+
+const landPaths = land.map(toPath);
+
+const pins = journeys.map((j) => {
+	const [x, y] = px(j.lon, j.lat);
+	const left = (x / W) * 100;
+	return {
+		...j,
+		left,
+		top: (y / H) * 100,
+		align: left > 70 ? 'end' : left < 25 ? 'start' : 'center',
+	};
+});
+
+// Flight path: from the westernmost pin to the one farthest from it.
+const projected = journeys.map((j) => px(j.lon, j.lat));
+const fromIdx = projected.reduce((best, p, i) => (p[0] < projected[best][0] ? i : best), 0);
+const [fx, fy] = projected[fromIdx];
+const [tx, ty] = projected.reduce(
+	(far, p) => (Math.hypot(p[0] - fx, p[1] - fy) > Math.hypot(far[0] - fx, far[1] - fy) ? p : far),
+	projected[fromIdx],
+);
+const route = `M${fx.toFixed(1)} ${fy.toFixed(1)} Q${((fx + tx) / 2).toFixed(1)} ${(Math.min(fy, ty) - 120).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+
+const lats = [20, 15, 10, 5, 0, -5];
+const lons = [70, 75, 80, 85, 90, 95, 100, 105];
+---
+
+<div class="atlas" style={`aspect-ratio: ${W} / ${H}`}>
+	<svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+		<defs>
+			<pattern id="atlas-dots" width="7" height="7" patternUnits="userSpaceOnUse">
+				<circle cx="3.5" cy="3.5" r="1.45" class="dot"></circle>
+			</pattern>
+			<radialGradient id="atlas-fade" cx="50%" cy="48%" r="62%">
+				<stop offset="55%" stop-color="#fff"></stop>
+				<stop offset="100%" stop-color="#000"></stop>
+			</radialGradient>
+			<mask id="atlas-mask">
+				<rect width={W} height={H} fill="url(#atlas-fade)"></rect>
+			</mask>
+			<mask id="route-reveal">
+				<path d={route} class="route-draw" pathLength="1"></path>
+			</mask>
+		</defs>
+
+		<g mask="url(#atlas-mask)">
+			<g class="graticule">
+				{lats.map((lat) => <line x1="0" x2={W} y1={px(0, lat)[1]} y2={px(0, lat)[1]} />)}
+				{lons.map((lon) => <line y1="0" y2={H} x1={px(lon, 0)[0]} x2={px(lon, 0)[0]} />)}
+			</g>
+			<g class="land">{landPaths.map((d) => <path d={d} />)}</g>
+		</g>
+
+		<text class="axis" x={px(84, 0)[0]} y={px(0, 0)[1] - 6}>EQUATOR · 0°</text>
+		<text class="axis" x={px(84, 0)[0]} y={px(0, 15)[1] - 6}>15°N</text>
+
+		<path id="flight-route" class="route" d={route} mask="url(#route-reveal)"></path>
+		<g class="plane">
+			<path d="M-7 -1.2 L-2 -1.2 L1.5 -6 L3.5 -6 L1.8 -1.2 L6 -1.2 Q8 0 6 1.2 L1.8 1.2 L3.5 6 L1.5 6 L-2 1.2 L-7 1.2 L-8.5 3.5 L-9.8 3.5 L-9 0 L-9.8 -3.5 L-8.5 -3.5 Z"></path>
+			<animateMotion dur="7s" begin="1.8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1">
+				<mpath href="#flight-route"></mpath>
+			</animateMotion>
+		</g>
+	</svg>
+
+	{
+		pins.map((p, i) => (
+			<a
+				href={`#${p.slug}`}
+				class={`pin pin--${p.labelSide} card--${p.align}`}
+				style={`left:${p.left}%;top:${p.top}%;--i:${i}`}
+				aria-label={`${p.title} — ${p.place}`}
+			>
+				<span class="pin-dot" />
+				<span class="pin-label">{p.place}</span>
+				<span class="postcard" aria-hidden="true">
+					<img src={p.image} alt="" loading="lazy" width="220" height="140" />
+					<span class="postcard-body">
+						<span class="postcard-meta">{p.code} · {formatCoord(p.lat, p.lon)}</span>
+						<span class="postcard-title">{p.title}</span>
+					</span>
+				</span>
+			</a>
+		))
+	}
+</div>
+
+<style>
+	.atlas {
+		position: relative;
+		width: 100%;
+	}
+
+	svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+
+	.dot {
+		fill: var(--dot);
+	}
+
+	.land path {
+		fill: url(#atlas-dots);
+	}
+
+	.graticule line {
+		stroke: var(--border);
+		stroke-width: 1;
+		stroke-dasharray: 1 5;
+	}
+
+	.axis {
+		font-family: var(--font-mono);
+		font-size: 8px;
+		letter-spacing: 0.18em;
+		fill: var(--muted);
+	}
+
+	.route-draw {
+		fill: none;
+		stroke: #fff;
+		stroke-width: 6;
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		animation: draw 1.8s 0.3s var(--ease) forwards;
+	}
+
+	.route {
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 1.6;
+		stroke-dasharray: 4 6;
+		stroke-linecap: round;
+	}
+
+	.plane {
+		fill: var(--text);
+		opacity: 0;
+		animation: fade-in 0.4s 1.8s forwards;
+	}
+
+	@keyframes draw {
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+
+	@keyframes fade-in {
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* Pins */
+	.pin {
+		position: absolute;
+		z-index: 2;
+		width: 0;
+		height: 0;
+		text-decoration: none;
+		color: var(--text);
+	}
+
+	.pin-dot {
+		position: absolute;
+		left: -6px;
+		top: -6px;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 0 3px var(--bg), 0 0 18px 4px var(--accent-glow);
+		transition: transform 0.3s var(--ease);
+	}
+
+	.pin-dot::after {
+		content: '';
+		position: absolute;
+		inset: -3px;
+		border-radius: 50%;
+		border: 1.5px solid var(--accent);
+		animation: ping 2.4s calc(var(--i) * 0.5s) ease-out infinite;
+	}
+
+	@keyframes ping {
+		from {
+			transform: scale(1);
+			opacity: 0.8;
+		}
+		to {
+			transform: scale(3.2);
+			opacity: 0;
+		}
+	}
+
+	.pin-label {
+		position: absolute;
+		top: -0.7em;
+		white-space: nowrap;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+		line-height: 1.4;
+		padding: 0 6px;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--bg) 80%, transparent);
+		transition: color 0.2s;
+	}
+	.pin--right .pin-label {
+		left: 12px;
+	}
+	.pin--left .pin-label {
+		right: 12px;
+	}
+	.pin--top .pin-label {
+		top: auto;
+		bottom: 12px;
+		transform: translateX(-50%);
+	}
+
+	.pin:hover .pin-dot,
+	.pin:focus-visible .pin-dot {
+		transform: scale(1.35);
+	}
+	.pin:hover .pin-label,
+	.pin:focus-visible .pin-label {
+		color: var(--accent);
+	}
+	.pin:focus-visible {
+		outline: none;
+	}
+
+	/* Postcard preview */
+	.postcard {
+		position: absolute;
+		bottom: 26px;
+		width: 220px;
+		padding: 8px 8px 12px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		box-shadow: 0 24px 50px -18px rgb(0 0 0 / 0.5);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.25s, transform 0.35s var(--ease);
+		z-index: 3;
+	}
+	.card--center .postcard {
+		left: -110px;
+		transform: translateY(8px) rotate(-2deg) scale(0.96);
+	}
+	.card--start .postcard {
+		left: -24px;
+		transform: translateY(8px) rotate(-2deg) scale(0.96);
+	}
+	.card--end .postcard {
+		right: -24px;
+		transform: translateY(8px) rotate(2deg) scale(0.96);
+	}
+	.pin--top .postcard {
+		bottom: 40px;
+	}
+	.pin:hover .postcard,
+	.pin:focus-visible .postcard {
+		opacity: 1;
+		transform: translateY(0) rotate(-1.5deg) scale(1);
+	}
+	.card--end:hover .postcard,
+	.card--end:focus-visible .postcard {
+		transform: translateY(0) rotate(1.5deg) scale(1);
+	}
+
+	.postcard img {
+		width: 100%;
+		height: 130px;
+		object-fit: cover;
+		border-radius: 6px;
+		background: var(--surface-2);
+	}
+
+	.postcard-body {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 10px 4px 0;
+	}
+
+	.postcard-meta {
+		font-family: var(--font-mono);
+		font-size: 0.62rem;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+
+	.postcard-title {
+		font-family: var(--font-display);
+		font-size: 1.2rem;
+		line-height: 1.15;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.route-draw {
+			animation: none;
+			stroke-dashoffset: 0;
+		}
+		.plane {
+			display: none;
+		}
+		.pin-dot::after {
+			animation: none;
+		}
+	}
+
+	@media (max-width: 700px) {
+		.postcard {
+			display: none;
+		}
+		.pin-label {
+			font-size: 0.72rem;
+		}
+	}
+</style>
