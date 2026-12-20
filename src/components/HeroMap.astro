@@ -3,6 +3,7 @@
 // Coastlines are deliberately rough — this is decoration, not navigation.
 import type { Journey } from '../data/journeys';
 import { formatCoord } from '../data/journeys';
+import Plane from './Plane.astro';
 
 interface Props {
 	journeys: Journey[];
@@ -104,11 +105,11 @@ const lons = [70, 75, 80, 85, 90, 95, 100, 105];
 		</g>
 
 		<text class="axis" x={px(84, 0)[0]} y={px(0, 0)[1] - 6}>EQUATOR · 0°</text>
-		<text class="axis" x={px(84, 0)[0]} y={px(0, 15)[1] - 6}>15°N</text>
+		<text class="axis" x="8" y={px(0, 15)[1] - 6}>15°N</text>
 
 		<path id="flight-route" class="route" d={route} mask="url(#route-reveal)"></path>
 		<g class="plane">
-			<path d="M-7 -1.2 L-2 -1.2 L1.5 -6 L3.5 -6 L1.8 -1.2 L6 -1.2 Q8 0 6 1.2 L1.8 1.2 L3.5 6 L1.5 6 L-2 1.2 L-7 1.2 L-8.5 3.5 L-9.8 3.5 L-9 0 L-9.8 -3.5 L-8.5 -3.5 Z"></path>
+			<g transform="scale(0.5)"><Plane /></g>
 			<animateMotion dur="7s" begin="1.8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1">
 				<mpath href="#flight-route"></mpath>
 			</animateMotion>
@@ -190,7 +191,7 @@ const lons = [70, 75, 80, 85, 90, 95, 100, 105];
 	}
 
 	.plane {
-		fill: var(--text);
+		color: var(--text);
 		opacity: 0;
 		animation: fade-in 0.4s 1.8s forwards;
 	}
@@ -352,6 +353,11 @@ const lons = [70, 75, 80, 85, 90, 95, 100, 105];
 		font-family: var(--font-display);
 		font-size: 1.2rem;
 		line-height: 1.15;
+	}
+
+	:global(html.is-loading) .route-draw,
+	:global(html.is-loading) .plane {
+		animation-play-state: paused;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

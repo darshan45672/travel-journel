@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import HeroMap from '../components/HeroMap.astro';
 import { getJourneys, formatCoord } from '../data/journeys';
+import Plane from '../components/Plane.astro';
+import { PLANE_VIEWBOX } from '../data/plane';
 
 const journeys = await getJourneys();
 const totalDays = journeys.reduce((n, j) => n + j.days, 0);
@@ -98,8 +100,8 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 									</div>
 									<div class="flight" aria-hidden="true">
 										<span class="flight-line" />
-										<svg class="flight-plane" viewBox="-10 -7 20 14">
-											<path d="M-7 -1.2 L-2 -1.2 L1.5 -6 L3.5 -6 L1.8 -1.2 L6 -1.2 Q8 0 6 1.2 L1.8 1.2 L3.5 6 L1.5 6 L-2 1.2 L-7 1.2 L-8.5 3.5 L-9.8 3.5 L-9 0 L-9.8 -3.5 L-8.5 -3.5 Z" />
+										<svg class="flight-plane" viewBox={PLANE_VIEWBOX}>
+											<Plane />
 										</svg>
 									</div>
 									<div class="end end--to">
@@ -377,7 +379,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 		--notch: 14px;
 		position: relative;
 		display: grid;
-		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) 170px;
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) 190px;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
@@ -476,7 +478,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 
 	.flight {
 		position: relative;
-		height: 14px;
+		height: 24px;
 	}
 	.flight-line {
 		position: absolute;
@@ -489,13 +491,13 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 		position: absolute;
 		top: 0;
 		left: 0;
-		width: 20px;
-		height: 14px;
-		fill: var(--text);
+		width: 28px;
+		height: 24px;
+		color: var(--text);
 		transition: left 1s var(--ease);
 	}
 	.pass:hover .flight-plane {
-		left: calc(100% - 20px);
+		left: calc(100% - 28px);
 	}
 
 	.pass h3 {
@@ -591,6 +593,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 	}
 	.board .mono {
 		font-size: 0.66rem;
+		white-space: nowrap;
 	}
 	.board-arrow {
 		transition: transform 0.3s var(--ease);
