@@ -66,8 +66,7 @@ const places = journeys.map((j) => ({
 	<div class="g-stage">
 		<div class="g-halo" aria-hidden="true"></div>
 		<!-- Pre-rendered poster frame: shows instantly, the live WebGL globe fades in over it -->
-		<img class="g-poster only-dark" src="/globe-dark.webp" alt="" width="1000" height="1000" loading="lazy" decoding="async" />
-		<img class="g-poster only-light" src="/globe-light.webp" alt="" width="1000" height="1000" loading="lazy" decoding="async" />
+		<div class="g-poster" aria-hidden="true"></div>
 		<canvas
 			class="g-canvas"
 			data-globe
@@ -286,6 +285,8 @@ const places = journeys.map((j) => ({
 
 		// Only run on mobile, and only while the hero is on screen.
 		let visible = true;
+		// Nothing may start the globe until `begin` allows it (first interaction / fallback).
+		let allowed = false;
 		let loading: Promise<void> | null = null;
 		const load = () =>
 			(loading ??= import('cobe').then((m) => {
@@ -293,7 +294,7 @@ const places = journeys.map((j) => ({
 			}));
 		const run = async () => {
 			cancelAnimationFrame(raf);
-			if (!(mq.matches && visible && !document.hidden)) return;
+			if (!allowed || !(mq.matches && visible && !document.hidden)) return;
 			if (!globe) {
 				await load();
 				if (!(mq.matches && visible && !document.hidden)) return;
@@ -322,20 +323,21 @@ const places = journeys.map((j) => ({
 		// Re-colour on theme toggle.
 		new MutationObserver(() => globe?.update(palette())).observe(root, { attributes: true, attributeFilter: ['class'] });
 
-		// The poster covers first paint; the (GPU-heavy) live globe starts on the first
-		// touch or scroll, or ~3.5s after load — whichever comes first — so it never
-		// competes with first paint or the first interaction.
+		// The poster (a pixel-match of the starting frame) covers first paint. The GPU-heavy
+		// live globe starts on the first touch or scroll — or ~6s after load — so readers
+		// who never engage don't pay its CPU/GPU and battery cost.
 		const begin = () => {
 			let started = false;
 			const go = () => {
 				if (started) return;
 				started = true;
+				allowed = true;
 				for (const ev of ['pointerdown', 'scroll', 'keydown'] as const) removeEventListener(ev, go);
 				run();
 			};
 			for (const ev of ['pointerdown', 'scroll', 'keydown'] as const) addEventListener(ev, go, { once: true, passive: true });
 			const later = () =>
-				setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : go()), 3500);
+				setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2000 }) : go()), 6000);
 			if (document.readyState === 'complete') later();
 			else addEventListener('load', later, { once: true });
 		};
@@ -520,6 +522,8 @@ const places = journeys.map((j) => ({
 		}
 		.g-poster {
 			pointer-events: none;
+			/* Themed background: phones fetch only the matching poster; desktop fetches none. */
+			background: url('/globe-light.webp') center / contain no-repeat;
 			animation: g-poster-in 1.4s var(--ease) both;
 			transition: opacity 0.8s ease 0.3s;
 		}
@@ -527,6 +531,14 @@ const places = journeys.map((j) => ({
 			from {
 				opacity: 0;
 				transform: translateX(-50%) translateY(40px) scale(0.94);
+			}
+		}
+		:global(html.dark) .g-poster {
+			background-image: url('/globe-dark.webp');
+		}
+		@media (prefers-color-scheme: dark) {
+			:global(html:not(.light):not(.dark)) .g-poster {
+				background-image: url('/globe-dark.webp');
 			}
 		}
 		/* Live globe drawn: fade it in over the poster, then retire the poster */
