@@ -1,0 +1,454 @@
+---
+// Styled after the portfolio navbar (logo left, icon buttons with tooltips,
+// theme toggle) but with the journal's own destinations. Icons: Tabler (MIT).
+const PORTFOLIO = 'https://darshanbhandary.is-a.dev';
+
+const icons = {
+	journeys: 'M3 7l6-3l6 3l6-3v13l-6 3l-6-3l-6 3zm6-3v13m6-10v13',
+	places:
+		'M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0m8.657 5.657L13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z',
+	why: 'M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1m3 0v18M13 8h2m-2 4h2',
+	gallery:
+		'M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm0 10l5-5c.928-.893 2.072-.893 3 0l5 5m-2-2l1-1c.928-.893 2.072-.893 3 0l2 2',
+	portfolio: 'M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
+	sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0m-5 0h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7',
+	moon: 'M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z',
+};
+
+interface Link {
+	href: string;
+	label: string;
+	aria: string;
+	icon: keyof typeof icons;
+	/** Section id on this page, used to highlight the link while it's in view. */
+	section?: string;
+	/** Short label for the mobile dock. */
+	dock?: string;
+}
+
+const onThisPage: Link[] = [
+	{ href: '/#places', label: 'Places', aria: 'See the places on the map', icon: 'places', section: 'places' },
+	{ href: '/#journeys', label: 'Journeys', aria: 'Browse the journeys', icon: 'journeys', section: 'journeys' },
+	{ href: '/#why', label: 'Why this journal', aria: 'Why this journal exists', icon: 'why', section: 'why', dock: 'Why' },
+];
+
+const elsewhere: Link[] = [
+	{ href: `${PORTFOLIO}/travel`, label: 'Photo gallery ↗', aria: 'Open my travel photo gallery', icon: 'gallery', dock: 'Gallery' },
+	{ href: PORTFOLIO, label: 'Portfolio ↗', aria: 'Go to my portfolio', icon: 'portfolio', dock: 'Portfolio' },
+];
+---
+
+<header class="site-header">
+	<nav class="container nav" aria-label="Primary">
+		<a class="brand" href="/" aria-label="Travel Journal — home">
+			<img class="only-light" src="/logo-light.webp" alt="Darshan Dinesh Bhandary's logo" width="36" height="36" />
+			<img class="only-dark" src="/logo-dark.webp" alt="Darshan Dinesh Bhandary's logo" width="36" height="36" />
+			<span class="brand-divider" aria-hidden="true"></span>
+			<span class="brand-name">Travel Journal</span>
+		</a>
+
+		<ul class="links">
+			{
+				[onThisPage, elsewhere].map((group, gi) => (
+					<>
+						{gi > 0 && <li class="sep" aria-hidden="true" />}
+						{group.map((l) => (
+							<li>
+								<a href={l.href} class="icon-link" aria-label={l.aria} data-section={l.section}>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d={icons[l.icon]} />
+									</svg>
+								</a>
+								<span class="tip" role="tooltip">
+									{l.label}
+								</span>
+							</li>
+						))}
+					</>
+				))
+			}
+			<li>
+				<button id="themeToggle" class="icon-link theme" type="button" aria-label="Toggle theme">
+					<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d={icons.sun} /></svg>
+					<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d={icons.moon} /></svg>
+				</button>
+				<span class="tip" role="tooltip">Theme</span>
+			</li>
+		</ul>
+	</nav>
+</header>
+
+<!-- Mobile: thumb-reach dock with the same destinations -->
+<nav class="dock" aria-label="Quick navigation">
+	{
+		[...onThisPage, ...elsewhere].map((l, i) => (
+			<>
+				{i === onThisPage.length && <span class="dock-sep" aria-hidden="true" />}
+				<a href={l.href} class="dock-link" aria-label={l.aria} data-section={l.section}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d={icons[l.icon]} />
+					</svg>
+					<span>{l.dock ?? l.label}</span>
+				</a>
+			</>
+		))
+	}
+</nav>
+
+<script>
+	const btn = document.getElementById('themeToggle');
+	btn?.addEventListener('click', () => {
+		const root = document.documentElement;
+		const dark = !root.classList.contains('dark');
+		root.classList.add('theme-switching');
+		root.classList.toggle('dark', dark);
+		root.classList.toggle('light', !dark);
+		try {
+			localStorage.setItem('theme', dark ? 'dark' : 'light');
+		} catch {}
+		setTimeout(() => root.classList.remove('theme-switching'), 400);
+	});
+
+	// Scroll-spy: highlight the icon for the section currently in view.
+	const links = [...document.querySelectorAll<HTMLAnchorElement>('a[data-section]')];
+	const sections = links
+		.map((a) => document.getElementById(a.dataset.section!))
+		.filter((s, i, all): s is HTMLElement => !!s && all.indexOf(s) === i);
+	const spy = () => {
+		const line = innerHeight * 0.4;
+		let current: string | null = null;
+		for (const s of sections) {
+			const r = s.getBoundingClientRect();
+			if (r.top <= line && r.bottom > line) current = s.id;
+		}
+		for (const a of links) {
+			const on = a.dataset.section === current;
+			a.classList.toggle('active', on);
+			if (on) a.setAttribute('aria-current', 'location');
+			else a.removeAttribute('aria-current');
+		}
+	};
+	addEventListener('scroll', spy, { passive: true });
+	addEventListener('resize', spy);
+	spy();
+
+	// Mobile dock: tuck away while scrolling down, return on scroll up / near the ends.
+	const dock = document.querySelector<HTMLElement>('.dock');
+	let lastY = scrollY;
+	addEventListener(
+		'scroll',
+		() => {
+			if (!dock) return;
+			const y = scrollY;
+			const nearBottom = innerHeight + y > document.documentElement.scrollHeight - 80;
+			if (y < 120 || nearBottom || y < lastY - 6) dock.classList.remove('dock-hidden');
+			else if (y > lastY + 6) dock.classList.add('dock-hidden');
+			lastY = y;
+		},
+		{ passive: true },
+	);
+</script>
+
+<style>
+	.site-header {
+		position: sticky;
+		top: 0;
+		z-index: 50;
+		background: color-mix(in srgb, var(--bg) 85%, transparent);
+		backdrop-filter: blur(12px) saturate(1.2);
+		-webkit-backdrop-filter: blur(12px) saturate(1.2);
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+	}
+
+	.nav {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		height: 68px;
+	}
+
+	/* Brand */
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 12px;
+		text-decoration: none;
+		flex-shrink: 0;
+	}
+	.brand img {
+		width: 36px;
+		height: 36px;
+		object-fit: contain;
+		transition: transform 0.4s var(--ease);
+	}
+	.brand:hover img {
+		transform: scale(1.08) rotate(-4deg);
+	}
+	.brand-divider {
+		width: 1px;
+		height: 22px;
+		background: var(--border);
+	}
+	.brand-name {
+		font-family: var(--font-display);
+		font-size: 1.3rem;
+		letter-spacing: -0.01em;
+		transition: color 0.2s;
+	}
+	.brand:hover .brand-name {
+		color: var(--accent);
+	}
+
+	/* Icon links */
+	.links {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.links li {
+		position: relative;
+	}
+	.sep {
+		width: 1px;
+		height: 20px;
+		margin: 0 8px;
+		background: var(--border);
+	}
+
+	.icon-link {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			color 0.2s,
+			background 0.2s,
+			transform 0.2s var(--ease);
+	}
+	.icon-link svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.icon-link:hover {
+		color: var(--text);
+		background: var(--surface-2);
+		transform: translateY(-1px);
+	}
+	.icon-link.active {
+		color: var(--accent);
+	}
+	.icon-link.active::after {
+		content: '';
+		position: absolute;
+		bottom: -3px;
+		left: 50%;
+		width: 4px;
+		height: 4px;
+		margin-left: -2px;
+		border-radius: 50%;
+		background: var(--accent);
+	}
+
+	/* Tooltip (matches the portfolio: dark pill below with an arrow) */
+	.tip {
+		position: absolute;
+		top: calc(100% + 10px);
+		left: 50%;
+		padding: 6px 12px;
+		border-radius: 6px;
+		background: var(--text);
+		color: var(--bg);
+		font-size: 0.8rem;
+		font-weight: 500;
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		transform: translate(-50%, -4px);
+		transition:
+			opacity 0.2s,
+			transform 0.2s var(--ease);
+		z-index: 100;
+	}
+	.tip::before {
+		content: '';
+		position: absolute;
+		top: -4px;
+		left: 50%;
+		width: 8px;
+		height: 8px;
+		background: inherit;
+		transform: translateX(-50%) rotate(45deg);
+	}
+	li:hover .tip,
+	li:focus-within .tip {
+		opacity: 1;
+		transform: translate(-50%, 0);
+	}
+	li:last-child .tip {
+		left: auto;
+		right: 0;
+		transform: translateY(-4px);
+	}
+	li:last-child .tip::before {
+		left: auto;
+		right: 15px;
+		transform: rotate(45deg);
+	}
+	li:last-child:hover .tip,
+	li:last-child:focus-within .tip {
+		transform: none;
+	}
+
+	/* Theme toggle: sun in light mode, moon in dark (as on the portfolio) */
+	.theme svg {
+		grid-area: 1 / 1;
+		transition:
+			transform 0.4s var(--ease),
+			opacity 0.25s;
+	}
+	.theme .moon {
+		opacity: 0;
+		transform: rotate(-90deg) scale(0.5);
+	}
+	:global(html.dark) .theme .sun {
+		opacity: 0;
+		transform: rotate(90deg) scale(0.5);
+	}
+	:global(html.dark) .theme .moon {
+		opacity: 1;
+		transform: none;
+	}
+
+	/* ── Mobile dock ── */
+	.dock {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		.nav {
+			height: 60px;
+		}
+		.brand img {
+			width: 32px;
+			height: 32px;
+		}
+		.brand-name {
+			font-size: 1.2rem;
+		}
+		/* Only the theme toggle stays up top; everything else moves to the dock. */
+		.links > li:not(:last-child) {
+			display: none;
+		}
+		.tip {
+			display: none;
+		}
+
+		.dock {
+			position: fixed;
+			left: 50%;
+			bottom: calc(12px + env(safe-area-inset-bottom));
+			z-index: 60;
+			display: flex;
+			align-items: center;
+			gap: 2px;
+			padding: 6px;
+			width: max-content;
+			max-width: calc(100% - 24px);
+			transform: translateX(-50%);
+			border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+			border-radius: 22px;
+			background: color-mix(in srgb, var(--surface) 78%, transparent);
+			backdrop-filter: blur(18px) saturate(1.4);
+			-webkit-backdrop-filter: blur(18px) saturate(1.4);
+			box-shadow:
+				0 18px 40px -14px rgb(0 0 0 / 0.55),
+				inset 0 1px 0 rgb(255 255 255 / 0.05);
+			animation: dock-in 0.7s 0.2s var(--ease) backwards;
+			transition:
+				transform 0.45s var(--ease),
+				opacity 0.3s;
+		}
+		.dock.dock-hidden {
+			transform: translate(-50%, calc(100% + 28px));
+			opacity: 0;
+			pointer-events: none;
+		}
+		:global(html.is-loading) .dock {
+			animation-play-state: paused;
+		}
+		@keyframes dock-in {
+			from {
+				opacity: 0;
+				transform: translate(-50%, 24px);
+			}
+		}
+
+		.dock-sep {
+			width: 1px;
+			height: 26px;
+			margin: 0 3px;
+			background: var(--border);
+		}
+
+		.dock-link {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 3px;
+			min-width: 58px;
+			padding: 8px 6px 6px;
+			border-radius: 16px;
+			color: var(--muted);
+			text-decoration: none;
+			-webkit-tap-highlight-color: transparent;
+			transition:
+				color 0.25s,
+				background 0.25s,
+				transform 0.2s var(--ease);
+		}
+		.dock-link svg {
+			width: 21px;
+			height: 21px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.8;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.dock-link span {
+			font-family: var(--font-mono);
+			font-size: 0.56rem;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+		}
+		.dock-link:active {
+			transform: scale(0.92);
+		}
+		.dock-link.active {
+			color: var(--accent);
+			background: color-mix(in srgb, var(--accent) 14%, transparent);
+		}
+	}
+
+	@media (max-width: 370px) {
+		.dock-link {
+			min-width: 50px;
+		}
+	}
+</style>

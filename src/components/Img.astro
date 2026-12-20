@@ -1,0 +1,53 @@
+---
+// Responsive remote image: Astro fetches the R2 original at build time and
+// emits WebP variants at the widths each layout slot actually needs.
+import type { HTMLAttributes } from 'astro/types';
+import { getImage } from 'astro:assets';
+
+const PRESETS = {
+	/** Full-bleed covers (trip page). */
+	cover: { widths: [640, 960, 1280, 1600], sizes: '100vw' },
+	/** Day page cover, up to 1360px wide. */
+	wide: { widths: [640, 960, 1280, 1600], sizes: '(max-width: 1400px) 100vw, 1360px' },
+	/** Wide bands such as "Next journey". */
+	band: { widths: [640, 960, 1280], sizes: '(max-width: 1240px) 100vw, 1200px' },
+	/** Boarding-pass photos. */
+	card: { widths: [360, 540, 720, 960], sizes: '(max-width: 640px) 84vw, (max-width: 960px) 40vw, 400px' },
+	/** Itinerary stops: full width on phones, small beside text on desktop. */
+	stop: { widths: [240, 480, 720], sizes: '(max-width: 640px) 90vw, (max-width: 960px) 160px, 220px' },
+	/** Small thumbnails (prev/next cards). */
+	thumb: { widths: [200, 320, 480], sizes: '(max-width: 640px) 104px, 260px' },
+	/** Map hover postcards. */
+	postcard: { widths: [240, 440], sizes: '220px' },
+} as const;
+
+type Props = Omit<HTMLAttributes<'img'>, 'src' | 'srcset' | 'sizes' | 'width' | 'height'> & {
+	src: string;
+	alt: string;
+	preset?: keyof typeof PRESETS;
+	quality?: number;
+};
+
+const { src, alt, preset = 'card', quality = 64, loading = 'lazy', ...rest } = Astro.props;
+const p = PRESETS[preset];
+const img = await getImage({
+	src,
+	inferSize: true,
+	widths: [...p.widths],
+	sizes: p.sizes,
+	format: 'webp',
+	quality,
+});
+---
+
+<img
+	src={img.src}
+	srcset={img.srcSet.attribute}
+	sizes={p.sizes}
+	width={img.attributes.width}
+	height={img.attributes.height}
+	alt={alt}
+	loading={loading}
+	decoding="async"
+	{...rest}
+/>

@@ -1,0 +1,886 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../../layouts/Layout.astro';
+import Img from '../../../components/Img.astro';
+import {
+	getTrips,
+	getDays,
+	formatDate,
+	formatCoord,
+	dayHref,
+	tripHref,
+	readingTime,
+	type TripEntry,
+	type DayEntry,
+} from '../../../data/journeys';
+import Plane from '../../../components/Plane.astro';
+import { PLANE_VIEWBOX } from '../../../data/plane';
+import '../../../styles/prose.css';
+
+export async function getStaticPaths() {
+	const trips = await getTrips();
+	const paths = [];
+	for (const trip of trips) {
+		const days = await getDays(trip.id);
+		for (const [i, entry] of days.entries()) {
+			paths.push({
+				params: { trip: trip.id, day: `day-${String(entry.data.day).padStart(2, '0')}` },
+				props: { trip, entry, days, i },
+			});
+		}
+	}
+	return paths;
+}
+
+interface Props {
+	trip: TripEntry;
+	entry: DayEntry;
+	days: DayEntry[];
+	i: number;
+}
+
+const { trip, entry, days, i } = Astro.props;
+const d = entry.data;
+const { Content } = await render(entry);
+const pad = (n: number) => String(n).padStart(2, '0');
+const prev = days[i - 1];
+const next = days[i + 1];
+const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
+---
+
+<Layout title={`Day ${pad(d.day)}: ${d.title} — ${trip.data.title}`} description={d.summary}>
+	<div class="read-progress" aria-hidden="true"><i data-progress></i></div>
+
+	<article
+		class="day"
+		data-prev={prev ? dayHref(trip.id, prev.data.day) : tripHref(trip.id)}
+		data-next={next ? dayHref(trip.id, next.data.day) : undefined}
+	>
+		<!-- ───────── Header ───────── -->
+		<header class="container d-head">
+			<nav class="d-crumbs mono reveal" aria-label="Breadcrumb">
+				<a href="/#journeys">Journeys</a>
+				<span aria-hidden="true">/</span>
+				<a href={tripHref(trip.id)}>{trip.data.title}</a>
+				<span aria-hidden="true">/</span>
+				<span aria-current="page">Day {pad(d.day)}</span>
+			</nav>
+
+			<ol class="d-days reveal" style="--delay:.04s" aria-label="Days of this trip">
+				{
+					days.map((x) => (
+						<li>
+							<a
+								href={dayHref(trip.id, x.data.day)}
+								class:list={{ on: x.id === entry.id, done: x.data.day < d.day }}
+								aria-current={x.id === entry.id ? 'page' : undefined}
+								title={x.data.title}
+							>
+								<span class="mono">{pad(x.data.day)}</span>
+								<i />
+							</a>
+						</li>
+					))
+				}
+			</ol>
+
+			<p class="d-kicker mono reveal" style="--delay:.08s">
+				<span class="d-badge">Day {pad(d.day)} of {pad(days.length)}</span>
+				<span>{formatDate(d.date)}</span>
+				<span aria-hidden="true">·</span>
+				<span>{readingTime(entry.body)} min read</span>
+			</p>
+			<h1 class="d-title reveal" style="--delay:.12s">{d.title}</h1>
+			<p class="d-place reveal" style="--delay:.16s">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path
+						d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0m8.657 5.657L13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z"
+					></path>
+				</svg>
+				<span>{d.place}</span>
+				<span class="mono">{formatCoord(d.lat, d.lon)}</span>
+			</p>
+		</header>
+
+		<!-- ───────── Cover ───────── -->
+		<figure class="d-cover">
+			<div class="d-cover-frame" style={`view-transition-name: ${vtDay(entry.id)}`}>
+				<Img src={d.cover.src} alt={d.cover.alt} preset="wide" loading="eager" fetchpriority="high" />
+			</div>
+			{d.cover.caption && <figcaption class="mono">↑ {d.cover.caption}</figcaption>}
+		</figure>
+
+		<!-- ───────── Body ───────── -->
+		<div class="container d-body">
+			<div class="prose d-prose">
+				<p class="d-lede">{d.summary}</p>
+				<Content />
+			</div>
+
+			<aside class="d-notes" aria-label="Field notes">
+				<p class="mono notes-title">Field notes</p>
+				<dl>
+					<div><dt class="mono">Day</dt><dd>{pad(d.day)} / {pad(days.length)}</dd></div>
+					<div><dt class="mono">Date</dt><dd>{formatDate(d.date)}</dd></div>
+					<div><dt class="mono">Place</dt><dd>{d.place}</dd></div>
+					<div><dt class="mono">Coords</dt><dd>{formatCoord(d.lat, d.lon)}</dd></div>
+					{
+						d.notes.map((n) => (
+							<div>
+								<dt class="mono">{n.label}</dt>
+								<dd>{n.value}</dd>
+							</div>
+						))
+					}
+				</dl>
+				{
+					d.highlights.length > 0 && (
+						<div class="notes-hl">
+							<p class="mono">Highlights</p>
+							<ul>
+								{d.highlights.map((h) => (
+									<li>{h}</li>
+								))}
+							</ul>
+						</div>
+					)
+				}
+			</aside>
+		</div>
+
+		<!-- ───────── Prev / next ───────── -->
+		<nav class="container d-nav" aria-label="More days">
+			{
+				prev ? (
+					<a class="d-nav-card prev" href={dayHref(trip.id, prev.data.day)} rel="prev">
+						<span class="d-nav-media">
+							<Img src={prev.data.cover.src} alt="" preset="thumb" style={`view-transition-name: ${vtDay(prev.id)}`} />
+						</span>
+						<span class="d-nav-body">
+							<span class="mono d-nav-label">
+								<span class="d-nav-arrow" aria-hidden="true">←</span> Previous day · {pad(prev.data.day)}
+							</span>
+							<span class="d-nav-title">{prev.data.title}</span>
+							<span class="d-nav-summary">{prev.data.summary}</span>
+							<span class="mono d-nav-place">{prev.data.place}</span>
+						</span>
+					</a>
+				) : (
+					<a class="d-nav-card prev" href={tripHref(trip.id)}>
+						<span class="d-nav-media">
+							<Img src={trip.data.cover.src} alt="" preset="thumb" style={`view-transition-name: cover-${trip.id}`} />
+						</span>
+						<span class="d-nav-body">
+							<span class="mono d-nav-label">
+								<span class="d-nav-arrow" aria-hidden="true">←</span> Back to the trip
+							</span>
+							<span class="d-nav-title">{trip.data.title}</span>
+							<span class="d-nav-summary">Overview, route and every day of the itinerary.</span>
+							<span class="mono d-nav-place">{pad(days.length)} days · {trip.data.place}</span>
+						</span>
+					</a>
+				)
+			}
+			{
+				next ? (
+					<a class="d-nav-card next" href={dayHref(trip.id, next.data.day)} rel="next">
+						<span class="d-nav-media">
+							<Img src={next.data.cover.src} alt="" preset="thumb" style={`view-transition-name: ${vtDay(next.id)}`} />
+						</span>
+						<span class="d-nav-body">
+							<span class="mono d-nav-label">
+								Next day · {pad(next.data.day)} <span class="d-nav-arrow" aria-hidden="true">→</span>
+							</span>
+							<span class="d-nav-title">{next.data.title}</span>
+							<span class="d-nav-summary">{next.data.summary}</span>
+							<span class="mono d-nav-place">{next.data.place}</span>
+						</span>
+					</a>
+				) : (
+					<a class="d-nav-card next end" href="/#journeys">
+						<span class="d-nav-media d-nav-emblem" aria-hidden="true">
+							<svg viewBox={PLANE_VIEWBOX}><Plane /></svg>
+						</span>
+						<span class="d-nav-body">
+							<span class="mono d-nav-label">
+								The end of this trip <span class="d-nav-arrow" aria-hidden="true">→</span>
+							</span>
+							<span class="d-nav-title">Pick the next journey</span>
+							<span class="d-nav-summary">Back to all the journeys in the journal.</span>
+							<span class="mono d-nav-place">All journeys</span>
+						</span>
+					</a>
+				)
+			}
+		</nav>
+	</article>
+
+	<dialog class="lightbox" data-lightbox aria-label="Photo viewer">
+		<figure class="lb-figure">
+			<img data-lb-img alt="" />
+			<figcaption class="mono">
+				<span data-lb-cap></span>
+				<span class="lb-count" data-lb-count></span>
+			</figcaption>
+		</figure>
+		<button class="lb-btn lb-close" type="button" data-lb-close aria-label="Close">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+		</button>
+		<button class="lb-btn lb-prev" type="button" data-lb-prev aria-label="Previous photo">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>
+		</button>
+		<button class="lb-btn lb-next" type="button" data-lb-next aria-label="Next photo">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+		</button>
+	</dialog>
+</Layout>
+
+<script>
+	const bar = document.querySelector<HTMLElement>('[data-progress]');
+	const body = document.querySelector<HTMLElement>('.d-body');
+	if (bar && body) {
+		const update = () => {
+			const r = body.getBoundingClientRect();
+			const total = r.height - innerHeight * 0.5;
+			const p = Math.min(1, Math.max(0, (innerHeight * 0.5 - r.top) / Math.max(1, total)));
+			bar.style.transform = `scaleX(${p})`;
+		};
+		addEventListener('scroll', update, { passive: true });
+		addEventListener('resize', update);
+		update();
+	}
+
+	// ── Photo lightbox: tap any photo; swipe / arrow keys to move, Esc to close ──
+	const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
+	const photos = [...document.querySelectorAll<HTMLImageElement>('.d-cover img, .prose figure img')];
+	if (dialog && photos.length) {
+		const img = dialog.querySelector<HTMLImageElement>('[data-lb-img]')!;
+		const cap = dialog.querySelector<HTMLElement>('[data-lb-cap]')!;
+		const count = dialog.querySelector<HTMLElement>('[data-lb-count]')!;
+		let at = 0;
+
+		const captionOf = (el: HTMLImageElement) =>
+			el.closest('figure')?.querySelector('figcaption')?.textContent?.replace(/^↑\s*/, '').trim() || el.alt;
+
+		const show = (i: number) => {
+			at = (i + photos.length) % photos.length;
+			const src = photos[at];
+			img.classList.remove('in');
+			img.src = src.currentSrc || src.src;
+			img.alt = src.alt;
+			cap.textContent = captionOf(src);
+			count.textContent = photos.length > 1 ? `${at + 1} / ${photos.length}` : '';
+			void img.offsetWidth; // restart the fade-in
+			img.classList.add('in');
+		};
+
+		photos.forEach((p, i) => {
+			p.classList.add('zoomable');
+			p.tabIndex = 0;
+			p.setAttribute('role', 'button');
+			p.setAttribute('aria-label', `View photo: ${p.alt}`);
+			const open = () => {
+				show(i);
+				dialog.showModal();
+				document.documentElement.classList.add('lb-open');
+			};
+			p.addEventListener('click', open);
+			p.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					open();
+				}
+			});
+		});
+
+		const close = () => dialog.close();
+		dialog.addEventListener('close', () => document.documentElement.classList.remove('lb-open'));
+		dialog.querySelector('[data-lb-close]')!.addEventListener('click', close);
+		dialog.querySelector('[data-lb-prev]')!.addEventListener('click', () => show(at - 1));
+		dialog.querySelector('[data-lb-next]')!.addEventListener('click', () => show(at + 1));
+		// Clicking the backdrop (not the photo or buttons) closes.
+		dialog.addEventListener('click', (e) => {
+			if (e.target === dialog) close();
+		});
+
+		let sx = 0;
+		let sy = 0;
+		dialog.addEventListener('pointerdown', (e) => {
+			sx = e.clientX;
+			sy = e.clientY;
+		});
+		dialog.addEventListener('pointerup', (e) => {
+			const dx = e.clientX - sx;
+			const dy = e.clientY - sy;
+			if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
+			else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close(); // swipe down to dismiss
+		});
+		dialog.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowRight') show(at + 1);
+			if (e.key === 'ArrowLeft') show(at - 1);
+		});
+	}
+
+	// ── ← / → between days (when not typing and the lightbox is closed) ──
+	const dayEl = document.querySelector<HTMLElement>('article.day');
+	addEventListener('keydown', (e) => {
+		if (!dayEl || dialog?.open || e.metaKey || e.ctrlKey || e.altKey) return;
+		if ((e.target as HTMLElement).closest('input, textarea, [contenteditable]')) return;
+		const href = e.key === 'ArrowRight' ? dayEl.dataset.next : e.key === 'ArrowLeft' ? dayEl.dataset.prev : null;
+		if (href) location.href = href;
+	});
+</script>
+
+<style>
+	.read-progress {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 3px;
+		z-index: 70;
+		pointer-events: none;
+	}
+	.read-progress i {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+		box-shadow: 0 0 12px var(--accent-glow);
+		transform: scaleX(0);
+		transform-origin: left;
+	}
+
+	/* ───────── Header ───────── */
+	.d-head {
+		padding-top: clamp(40px, 6vw, 80px);
+		max-width: 980px;
+	}
+	.d-crumbs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 24px;
+		font-size: 0.64rem;
+		color: var(--muted);
+	}
+	.d-crumbs a {
+		text-decoration: none;
+	}
+	.d-crumbs a:hover {
+		color: var(--accent);
+	}
+	.d-crumbs [aria-current] {
+		color: var(--text);
+	}
+
+	.d-days {
+		display: flex;
+		gap: 6px;
+		list-style: none;
+		margin: 0 0 36px;
+		padding: 0;
+	}
+	.d-days li {
+		flex: 1;
+		max-width: 120px;
+	}
+	.d-days a {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		text-decoration: none;
+		color: var(--muted);
+		font-size: 0.6rem;
+	}
+	.d-days i {
+		height: 3px;
+		border-radius: 3px;
+		background: var(--border);
+		transition: background 0.3s;
+	}
+	.d-days a.done i {
+		background: color-mix(in srgb, var(--accent) 45%, var(--border));
+	}
+	.d-days a.on {
+		color: var(--accent);
+	}
+	.d-days a.on i {
+		background: var(--accent);
+		box-shadow: 0 0 10px var(--accent-glow);
+	}
+	.d-days a:hover {
+		color: var(--text);
+	}
+
+	.d-kicker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin: 0 0 18px;
+		color: var(--muted);
+	}
+	.d-badge {
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: #fff;
+	}
+	.d-title {
+		margin: 0;
+		font-family: var(--font-display);
+		font-weight: 400;
+		font-size: clamp(3rem, 8vw, 7rem);
+		line-height: 0.92;
+		letter-spacing: -0.035em;
+	}
+	.d-place {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		margin: 26px 0 0;
+		font-size: 1.05rem;
+	}
+	.d-place svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.d-place .mono {
+		color: var(--muted);
+	}
+
+	/* ───────── Cover ───────── */
+	.d-cover {
+		width: min(1360px, 100% - 32px);
+		margin: clamp(40px, 6vw, 72px) auto 0;
+	}
+	.d-cover-frame {
+		overflow: hidden;
+		border-radius: calc(var(--radius) * 1.4);
+		aspect-ratio: 16 / 8;
+		background: var(--surface-2);
+	}
+	.d-cover-frame img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.d-cover figcaption {
+		margin-top: 12px;
+		font-size: 0.62rem;
+		color: var(--muted);
+	}
+
+	/* ───────── Body ───────── */
+	.d-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 280px;
+		gap: clamp(40px, 6vw, 96px);
+		max-width: 1120px;
+		padding-top: clamp(48px, 6vw, 80px);
+		align-items: start;
+	}
+	.d-lede {
+		font-family: var(--font-display);
+		font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+		line-height: 1.2;
+		color: var(--text);
+		margin-bottom: 1.2em !important;
+	}
+
+	.d-notes {
+		position: sticky;
+		top: 96px;
+		padding: 20px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	.notes-title {
+		margin: 0 0 14px;
+		padding-bottom: 12px;
+		border-bottom: 1px dashed var(--border);
+		color: var(--accent);
+		font-size: 0.64rem;
+	}
+	.d-notes dl {
+		display: grid;
+		gap: 14px;
+		margin: 0;
+	}
+	.d-notes dl div {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 2px;
+	}
+	.d-notes dt {
+		font-size: 0.56rem;
+		color: var(--muted);
+	}
+	.d-notes dd {
+		margin: 0;
+		font-size: 0.95rem;
+	}
+	.notes-hl {
+		margin-top: 18px;
+		padding-top: 14px;
+		border-top: 1px dashed var(--border);
+	}
+	.notes-hl .mono {
+		margin: 0 0 8px;
+		font-size: 0.56rem;
+		color: var(--muted);
+	}
+	.notes-hl ul {
+		margin: 0;
+		padding-left: 1.1em;
+		font-size: 0.92rem;
+	}
+	.notes-hl li::marker {
+		content: '✦  ';
+		color: var(--accent);
+	}
+
+	/* ───────── Prev / next ───────── */
+	.d-nav {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 16px;
+		padding-top: clamp(64px, 8vw, 110px);
+	}
+	/* Split card: the photo has its own panel, text sits on solid surface — never over the image */
+	.d-nav-card {
+		display: grid;
+		grid-template-columns: 38% minmax(0, 1fr);
+		min-height: 200px;
+		overflow: hidden;
+		border-radius: var(--radius);
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+		text-decoration: none;
+		transition:
+			border-color 0.3s,
+			transform 0.4s var(--ease),
+			box-shadow 0.4s var(--ease);
+	}
+	.d-nav-card.next {
+		grid-template-columns: minmax(0, 1fr) 38%;
+	}
+	.d-nav-card.next .d-nav-media {
+		order: 2;
+	}
+	.d-nav-card:hover {
+		border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+		transform: translateY(-3px);
+		box-shadow: 0 26px 50px -32px rgb(0 0 0 / 0.55);
+	}
+
+	.d-nav-media {
+		position: relative;
+		overflow: hidden;
+		background: var(--surface-2);
+	}
+	.d-nav-media img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 1.1s var(--ease);
+	}
+	.d-nav-card:hover .d-nav-media img {
+		transform: scale(1.07);
+	}
+	/* "End of trip" card shows an emblem instead of a photo */
+	.d-nav-emblem {
+		display: grid;
+		place-items: center;
+		background:
+			radial-gradient(circle at 50% 50%, var(--accent-glow), transparent 70%),
+			var(--surface-2);
+	}
+	.d-nav-emblem svg {
+		width: 56px;
+		height: 48px;
+		color: var(--text);
+		transform: rotate(-35deg);
+		transition: transform 0.6s var(--ease);
+	}
+	.d-nav-card:hover .d-nav-emblem svg {
+		transform: rotate(-35deg) translate(10px, 0);
+	}
+
+	.d-nav-body {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 8px;
+		padding: 24px 26px;
+		min-width: 0;
+	}
+	.next .d-nav-body {
+		align-items: flex-end;
+		text-align: right;
+	}
+	.d-nav-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 0.62rem;
+		color: var(--accent);
+	}
+	.d-nav-arrow {
+		display: inline-grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+		font-size: 0.8rem;
+		transition:
+			transform 0.35s var(--ease),
+			background 0.3s,
+			color 0.3s;
+	}
+	.d-nav-card:hover .d-nav-arrow {
+		background: var(--accent);
+		color: #fff;
+	}
+	.prev:hover .d-nav-arrow {
+		transform: translateX(-4px);
+	}
+	.next:hover .d-nav-arrow {
+		transform: translateX(4px);
+	}
+	.d-nav-title {
+		font-family: var(--font-display);
+		font-size: clamp(1.6rem, 2.2vw, 2.1rem);
+		line-height: 1.05;
+		letter-spacing: -0.01em;
+	}
+	.d-nav-summary {
+		font-size: 0.9rem;
+		color: var(--muted);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.d-nav-place {
+		font-size: 0.58rem;
+		color: var(--muted);
+	}
+
+	/* ───────── Responsive ───────── */
+	@media (max-width: 900px) {
+		.d-body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.d-notes {
+			position: static;
+			order: -1;
+		}
+		.d-notes dl {
+			grid-template-columns: 1fr 1fr;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.d-head {
+			padding-top: 28px;
+		}
+		.d-days {
+			margin-bottom: 26px;
+		}
+		.d-title {
+			font-size: clamp(2.8rem, 14vw, 4rem);
+		}
+		.d-cover {
+			width: 100%;
+			margin-top: 28px;
+		}
+		.d-cover-frame {
+			border-radius: 0;
+			aspect-ratio: 4 / 3;
+		}
+		.d-cover figcaption {
+			padding: 0 16px;
+		}
+		.d-body {
+			padding-top: 32px;
+			gap: 28px;
+		}
+		.d-notes {
+			padding: 16px;
+		}
+		.d-nav {
+			grid-template-columns: 1fr;
+			gap: 12px;
+		}
+		/* Compact rows: square thumbnail + text, both directions read left-to-right */
+		.d-nav-card,
+		.d-nav-card.next {
+			grid-template-columns: 104px minmax(0, 1fr);
+			min-height: 0;
+		}
+		.d-nav-card.next .d-nav-media {
+			order: 0;
+		}
+		.d-nav-media {
+			min-height: 120px;
+		}
+		.d-nav-body {
+			padding: 14px 16px;
+			gap: 5px;
+		}
+		.next .d-nav-body {
+			align-items: flex-start;
+			text-align: left;
+		}
+		.d-nav-title {
+			font-size: 1.35rem;
+		}
+		.d-nav-summary {
+			font-size: 0.82rem;
+			-webkit-line-clamp: 1;
+		}
+		.d-nav-arrow {
+			width: 22px;
+			height: 22px;
+		}
+		.d-nav-card:hover {
+			transform: none;
+		}
+	}
+	/* ───────── Lightbox ───────── */
+	:global(.zoomable) {
+		cursor: zoom-in;
+	}
+	:global(html.lb-open) {
+		overflow: hidden;
+	}
+	.lightbox {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: #fff;
+	}
+	.lightbox::backdrop {
+		background: rgb(6 6 8 / 0.94);
+		backdrop-filter: blur(8px);
+	}
+	.lightbox[open] {
+		display: grid;
+		place-items: center;
+		animation: lb-in 0.35s var(--ease);
+	}
+	@keyframes lb-in {
+		from {
+			opacity: 0;
+		}
+	}
+	.lb-figure {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 14px;
+		max-width: min(92vw, 1400px);
+	}
+	.lb-figure img {
+		max-width: 100%;
+		max-height: calc(100dvh - 140px);
+		border-radius: 10px;
+		object-fit: contain;
+		opacity: 0;
+		transform: scale(0.97);
+		transition:
+			opacity 0.35s ease,
+			transform 0.45s var(--ease);
+		touch-action: none;
+		user-select: none;
+	}
+	.lb-figure img.in {
+		opacity: 1;
+		transform: none;
+	}
+	.lb-figure figcaption {
+		display: flex;
+		gap: 16px;
+		padding: 0 16px;
+		font-size: 0.66rem;
+		color: rgb(255 255 255 / 0.75);
+		text-align: center;
+	}
+	.lb-count {
+		color: #ff7a45;
+	}
+	.lb-btn {
+		position: fixed;
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		border-radius: 50%;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		background: rgb(255 255 255 / 0.08);
+		color: #fff;
+		cursor: pointer;
+		backdrop-filter: blur(8px);
+		transition: background 0.2s;
+	}
+	.lb-btn:hover {
+		background: #ff7a45;
+		border-color: #ff7a45;
+	}
+	.lb-btn svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.lb-close {
+		top: 18px;
+		right: 18px;
+	}
+	.lb-prev {
+		left: 18px;
+		top: 50%;
+		translate: 0 -50%;
+	}
+	.lb-next {
+		right: 18px;
+		top: 50%;
+		translate: 0 -50%;
+	}
+	@media (max-width: 640px) {
+		.lb-prev,
+		.lb-next {
+			top: auto;
+			bottom: calc(24px + env(safe-area-inset-bottom));
+			translate: none;
+		}
+		.lb-figure {
+			max-width: 100vw;
+		}
+		.lb-figure img {
+			border-radius: 0;
+			max-height: calc(100dvh - 200px);
+		}
+	}
+</style>
