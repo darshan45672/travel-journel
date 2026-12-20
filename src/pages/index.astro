@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Img from '../components/Img.astro';
 import HeroMap from '../components/HeroMap.astro';
 import MobileHero from '../components/MobileHero.astro';
 import { getJourneys, formatCoord } from '../data/journeys';
@@ -93,7 +94,7 @@ const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`
 							<span class="stamp stamp-read mono" aria-hidden="true">Read</span>
 							<span class="stamp stamp-next mono" aria-hidden="true">Next</span>
 							<div class="pass-photo" style={`view-transition-name: cover-${j.slug}`}>
-								<img src={j.image} alt={j.alt} width="640" height="480" loading="lazy" />
+								<Img src={j.image} alt={j.alt} preset="card" />
 								<span class="pass-no mono">Nº {pad(i + 1)}</span>
 							</div>
 

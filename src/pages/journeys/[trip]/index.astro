@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../../../layouts/Layout.astro';
+import Img from '../../../components/Img.astro';
 import Plane from '../../../components/Plane.astro';
 import TripRoute from '../../../components/TripRoute.astro';
 import { PLANE_VIEWBOX } from '../../../data/plane';
@@ -45,7 +46,7 @@ const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
 		<!-- ───────── Cover ───────── -->
 		<header class="t-cover">
 			<div class="t-cover-media" style={`view-transition-name: cover-${trip.id}`}>
-				<img src={t.cover.src} alt={t.cover.alt} width="1600" height="1000" fetchpriority="high" />
+				<Img src={t.cover.src} alt={t.cover.alt} preset="cover" loading="eager" fetchpriority="high" />
 			</div>
 			<div class="t-cover-shade" aria-hidden="true"></div>
 
@@ -150,7 +151,7 @@ const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
 									<i />
 								</span>
 								<span class="stop-media" style={`view-transition-name: ${vtDay(d.id)}`}>
-									<img src={d.data.cover.src} alt={d.data.cover.alt} width="480" height="320" loading="lazy" />
+									<Img src={d.data.cover.src} alt={d.data.cover.alt} preset="stop" />
 								</span>
 								<span class="stop-body">
 									<span class="mono stop-meta">
@@ -174,7 +175,7 @@ const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
 			next.id !== trip.id && (
 				<section class="container t-next reveal">
 					<a class="next-card" href={tripHref(next.id)}>
-						<img src={next.data.cover.src} alt="" width="1200" height="500" loading="lazy" style={`view-transition-name: cover-${next.id}`} />
+						<Img src={next.data.cover.src} alt="" preset="band" style={`view-transition-name: cover-${next.id}`} />
 						<span class="next-shade" aria-hidden="true" />
 						<span class="next-body">
 							<span class="mono">Next journey · {next.data.code}</span>

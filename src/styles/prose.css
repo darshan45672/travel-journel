@@ -86,6 +86,11 @@
 .prose figure:has(img) figcaption {
 	text-align: center;
 }
+/* Markdown images inside <figure> arrive wrapped in a paragraph */
+.prose figure p {
+	margin: 0;
+	max-width: none;
+}
 .prose figcaption {
 	margin-top: 10px;
 	padding-left: 2px;

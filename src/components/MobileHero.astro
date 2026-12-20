@@ -65,6 +65,9 @@ const places = journeys.map((j) => ({
 
 	<div class="g-stage">
 		<div class="g-halo" aria-hidden="true"></div>
+		<!-- Pre-rendered poster frame: shows instantly, the live WebGL globe fades in over it -->
+		<img class="g-poster only-dark" src="/globe-dark.webp" alt="" width="1000" height="1000" loading="lazy" decoding="async" />
+		<img class="g-poster only-light" src="/globe-light.webp" alt="" width="1000" height="1000" loading="lazy" decoding="async" />
 		<canvas
 			class="g-canvas"
 			data-globe
@@ -87,7 +90,9 @@ const places = journeys.map((j) => ({
 </div>
 
 <script>
-	import createGlobe, { type Globe } from 'cobe';
+	// cobe is imported on demand (phones only), so desktop never downloads it.
+	type Globe = import('cobe').Globe;
+	let createGlobe: typeof import('cobe').default | null = null;
 
 	const hero = document.querySelector<HTMLElement>('[data-globe-hero]');
 	const canvas = hero?.querySelector<HTMLCanvasElement>('[data-globe]');
@@ -142,7 +147,7 @@ const places = journeys.map((j) => ({
 
 		// Rotation state
 		const start = focus(places[0].lat, places[0].lon);
-		let phi = start.phi - 0.9; // begin turned away, then swing in
+		let phi = start.phi; // matches the poster frame exactly
 		let theta = start.theta;
 		let target = start;
 		let idx = 0;
@@ -188,8 +193,9 @@ const places = journeys.map((j) => ({
 		};
 
 		const build = () => {
+			if (!createGlobe) return;
 			width = canvas.offsetWidth;
-			const dpr = Math.min(2, devicePixelRatio || 1);
+			const dpr = Math.min(1.75, devicePixelRatio || 1);
 			globe?.destroy();
 			globe = createGlobe(canvas, {
 				devicePixelRatio: dpr,
@@ -197,7 +203,7 @@ const places = journeys.map((j) => ({
 				height: width * dpr,
 				phi,
 				theta,
-				mapSamples: 20000,
+				mapSamples: 14000,
 				markerElevation: 0.01,
 				arcWidth: 1.1,
 				arcHeight: 0.32,
@@ -280,15 +286,22 @@ const places = journeys.map((j) => ({
 
 		// Only run on mobile, and only while the hero is on screen.
 		let visible = true;
-		const run = () => {
+		let loading: Promise<void> | null = null;
+		const load = () =>
+			(loading ??= import('cobe').then((m) => {
+				createGlobe = m.default;
+			}));
+		const run = async () => {
 			cancelAnimationFrame(raf);
-			if (mq.matches && visible && !document.hidden) {
-				if (!globe) {
-					build();
-					requestAnimationFrame(() => canvas.classList.add('ready'));
-				}
-				raf = requestAnimationFrame(loop);
+			if (!(mq.matches && visible && !document.hidden)) return;
+			if (!globe) {
+				await load();
+				if (!(mq.matches && visible && !document.hidden)) return;
+				build();
+				requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('live')));
 			}
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(loop);
 		};
 		const stop = () => cancelAnimationFrame(raf);
 		new IntersectionObserver(([e]) => {
@@ -309,7 +322,23 @@ const places = journeys.map((j) => ({
 		// Re-colour on theme toggle.
 		new MutationObserver(() => globe?.update(palette())).observe(root, { attributes: true, attributeFilter: ['class'] });
 
-		const begin = () => run();
+		// The poster covers first paint; the (GPU-heavy) live globe starts on the first
+		// touch or scroll, or ~3.5s after load — whichever comes first — so it never
+		// competes with first paint or the first interaction.
+		const begin = () => {
+			let started = false;
+			const go = () => {
+				if (started) return;
+				started = true;
+				for (const ev of ['pointerdown', 'scroll', 'keydown'] as const) removeEventListener(ev, go);
+				run();
+			};
+			for (const ev of ['pointerdown', 'scroll', 'keydown'] as const) addEventListener(ev, go, { once: true, passive: true });
+			const later = () =>
+				setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : go()), 3500);
+			if (document.readyState === 'complete') later();
+			else addEventListener('load', later, { once: true });
+		};
 		if (root.classList.contains('is-loading')) addEventListener('preloader:done', begin, { once: true });
 		else begin();
 	}
@@ -455,6 +484,7 @@ const places = journeys.map((j) => ({
 			background: color-mix(in srgb, var(--surface) 60%, transparent);
 		}
 
+		:global(html.is-loading) .g-poster,
 		:global(html.is-loading) .g-line > span,
 		:global(html.is-loading) .g-actions,
 		:global(html.is-loading) .g-chip {
@@ -471,25 +501,42 @@ const places = journeys.map((j) => ({
 			z-index: 1;
 			pointer-events: none;
 		}
-		.g-canvas {
+		.g-canvas,
+		.g-poster {
 			position: absolute;
 			left: 50%;
 			bottom: calc(-0.5 * min(135vw, 640px) + 205px);
 			width: min(135vw, 640px);
+			height: auto;
 			aspect-ratio: 1;
-			transform: translateX(-50%) scale(0.92);
+			transform: translateX(-50%);
+		}
+		.g-canvas {
 			opacity: 0;
 			pointer-events: auto;
 			touch-action: pan-y;
 			cursor: grab;
-			transition:
-				opacity 1.6s ease,
-				transform 1.8s var(--ease);
+			transition: opacity 0.8s ease;
 		}
-		.g-canvas.ready {
+		.g-poster {
+			pointer-events: none;
+			animation: g-poster-in 1.4s var(--ease) both;
+			transition: opacity 0.8s ease 0.3s;
+		}
+		@keyframes g-poster-in {
+			from {
+				opacity: 0;
+				transform: translateX(-50%) translateY(40px) scale(0.94);
+			}
+		}
+		/* Live globe drawn: fade it in over the poster, then retire the poster */
+		.g-hero.live .g-canvas {
 			opacity: 1;
-			transform: translateX(-50%) scale(1);
 		}
+		.g-hero.live .g-poster {
+			opacity: 0;
+		}
+
 		.g-canvas:active {
 			cursor: grabbing;
 		}

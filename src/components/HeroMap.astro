@@ -4,6 +4,7 @@
 import type { Journey } from '../data/journeys';
 import { formatCoord } from '../data/journeys';
 import Plane from './Plane.astro';
+import Img from './Img.astro';
 
 interface Props {
 	journeys: Journey[];
@@ -127,7 +128,7 @@ const lons = [70, 75, 80, 85, 90, 95, 100, 105];
 				<span class="pin-dot" />
 				<span class="pin-label">{p.place}</span>
 				<span class="postcard" aria-hidden="true">
-					<img src={p.image} alt="" loading="lazy" width="220" height="140" />
+					<Img src={p.image} alt="" preset="postcard" />
 					<span class="postcard-body">
 						<span class="postcard-meta">{p.code} · {formatCoord(p.lat, p.lon)}</span>
 						<span class="postcard-title">{p.title}</span>

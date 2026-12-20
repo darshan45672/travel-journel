@@ -23,8 +23,10 @@ Write what the day actually felt like here — the first thing you noticed, the 
 Keep paragraphs short. Let the photos breathe between them, and use captions to carry the facts — names, places, times — so the prose can stay with the feeling.
 
 <figure>
-  <img src="https://pub-b03e76cfcc0c4f799cb61ba5ee8ee4bb.r2.dev/travel/43be757e-d25f-476f-b582-396c9924528a.webp" alt="Two Congo African grey parrots in Chinatown" loading="lazy" />
-  <figcaption>Conversing with Congo African greys, Chinatown</figcaption>
+
+![Two Congo African grey parrots in Chinatown](https://pub-b03e76cfcc0c4f799cb61ba5ee8ee4bb.r2.dev/travel/43be757e-d25f-476f-b582-396c9924528a.webp)
+
+<figcaption>Conversing with Congo African greys, Chinatown</figcaption>
 </figure>
 
 > A pull quote goes here — one line from the day worth remembering.

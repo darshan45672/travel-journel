@@ -1,6 +1,7 @@
 ---
 import Preloader from '../components/Preloader.astro';
 import Navbar from '../components/Navbar.astro';
+import { Font } from 'astro:assets';
 
 interface Props {
 	title?: string;
@@ -61,12 +62,11 @@ const {
 				}
 			})();
 		</script>
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-			rel="stylesheet"
-		/>
+		<!-- Self-hosted fonts; preload only what the first screen needs (headline + body). -->
+		<Font cssVariable="--font-instrument" preload={[{ style: 'normal' }]} />
+		<Font cssVariable="--font-inter" preload={[{ weight: '400' }]} />
+		<Font cssVariable="--font-jetbrains" />
+		<Font cssVariable="--font-caveat" />
 	</head>
 	<body>
 		<Preloader />
@@ -153,10 +153,11 @@ const {
 		--accent-glow: rgb(209 81 42 / 0.28);
 		--dot: #8c836f;
 		--radius: 18px;
-		--font-display: 'Instrument Serif', 'Times New Roman', serif;
-		--font-body: 'Inter', system-ui, -apple-system, sans-serif;
-		--font-mono: 'JetBrains Mono', ui-monospace, monospace;
-		--font-hand: 'Caveat', cursive;
+		/* Families come from the Fonts API (astro.config.mjs), with metric-matched fallbacks */
+		--font-display: var(--font-instrument);
+		--font-body: var(--font-inter);
+		--font-mono: var(--font-jetbrains);
+		--font-hand: var(--font-caveat);
 		--ease: cubic-bezier(0.22, 1, 0.36, 1);
 		color-scheme: light;
 	}
