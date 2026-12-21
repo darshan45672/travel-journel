@@ -41,7 +41,14 @@ const first = days[0];
 const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
 ---
 
-<Layout title={`${t.title} — Travel Journal`} description={t.excerpt}>
+<Layout
+	title={`${t.title} — Travel Journal`}
+	description={t.excerpt}
+	image={t.cover.src}
+	imageAlt={t.cover.alt}
+	type="article"
+	published={t.start}
+>
 	<article class="trip">
 		<!-- ───────── Cover ───────── -->
 		<header class="t-cover">

@@ -48,7 +48,14 @@ const next = days[i + 1];
 const vtDay = (id: string) => `day-${id.replace(/[^a-z0-9-]/gi, '-')}`;
 ---
 
-<Layout title={`Day ${pad(d.day)}: ${d.title} — ${trip.data.title}`} description={d.summary}>
+<Layout
+	title={`Day ${pad(d.day)}: ${d.title} — ${trip.data.title}`}
+	description={d.summary}
+	image={d.cover.src}
+	imageAlt={d.cover.alt}
+	type="article"
+	published={d.date}
+>
 	<div class="read-progress" aria-hidden="true"><i data-progress></i></div>
 
 	<article

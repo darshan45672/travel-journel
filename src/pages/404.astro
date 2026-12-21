@@ -1,0 +1,435 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Plane from '../components/Plane.astro';
+import { PLANE_VIEWBOX } from '../data/plane';
+import { getJourneys } from '../data/journeys';
+
+const journeys = await getJourneys();
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<Layout
+	title="Page not found — Travel Journal"
+	description="This route doesn't exist. Pick another departure."
+	noindex
+>
+	<section class="container lost">
+		<p class="mono kicker reveal">Error 404 · Flight not found</p>
+
+		<article class="ticket reveal" style="--delay:.06s" aria-label="Cancelled boarding pass">
+			<div class="ticket-main">
+				<div class="ticket-top mono">
+					<span>Boarding pass · Travel Journal</span>
+					<span class="status">Cancelled</span>
+				</div>
+
+				<div class="route">
+					<div>
+						<span class="mono label">From</span>
+						<strong class="code">YOU</strong>
+						<span class="sub">Somewhere online</span>
+					</div>
+					<div class="flight" aria-hidden="true">
+						<span class="line"></span>
+						<svg class="plane" viewBox={PLANE_VIEWBOX}><Plane /></svg>
+					</div>
+					<div class="to">
+						<span class="mono label">To</span>
+						<strong class="code">404</strong>
+						<span class="sub">Nowhere, apparently</span>
+					</div>
+				</div>
+
+				<h1>This route doesn't exist.</h1>
+				<p class="lede">
+					The page may have moved, or the link took a wrong turn. No refunds, but there are plenty of other
+					departures.
+				</p>
+
+				<div class="actions">
+					<a class="btn btn-primary" href="/">
+						<span class="lg">Back to the journal</span><span class="sm">Back home</span>
+						<span aria-hidden="true">→</span>
+					</a>
+					<a class="btn btn-ghost" href="/#journeys">All journeys</a>
+				</div>
+			</div>
+
+			<div class="ticket-stub" aria-hidden="true">
+				<span class="mono stub-label">Gate</span>
+				<span class="stub-gate">??</span>
+				<span class="barcode"></span>
+			</div>
+		</article>
+
+		<section class="departures reveal" style="--delay:.12s" aria-labelledby="dep-title">
+			<h2 id="dep-title" class="mono">Available departures</h2>
+			<ul>
+				{
+					journeys.map((j, i) => (
+						<li>
+							<a href={j.href}>
+								<span class="mono dep-no">{pad(i + 1)}</span>
+								<span class="mono dep-code">{j.code}</span>
+								<span class="dep-title">{j.title}</span>
+								<span class="mono dep-meta">
+									{j.place} · {pad(j.days)} {j.days === 1 ? 'day' : 'days'}
+								</span>
+								<span class="mono dep-status">Boarding →</span>
+							</a>
+						</li>
+					))
+				}
+			</ul>
+		</section>
+	</section>
+</Layout>
+
+<style>
+	.lost {
+		max-width: 960px;
+		padding-top: clamp(40px, 8vw, 96px);
+	}
+	.kicker {
+		margin: 0 0 20px;
+		color: var(--accent);
+	}
+
+	/* Cancelled boarding pass */
+	.ticket {
+		--notch: 14px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 150px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.55);
+	}
+	.ticket-main {
+		padding: clamp(22px, 4vw, 40px);
+	}
+	.ticket-top {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding-bottom: 16px;
+		border-bottom: 1px dashed var(--border);
+		font-size: 0.64rem;
+		color: var(--muted);
+	}
+	.status {
+		padding: 2px 10px;
+		border: 1.5px solid var(--accent);
+		border-radius: 6px;
+		color: var(--accent);
+		transform: rotate(-4deg);
+	}
+
+	.route {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 18px;
+		margin: 24px 0 28px;
+	}
+	.route > div:not(.flight) {
+		display: flex;
+		flex-direction: column;
+	}
+	.to {
+		text-align: right;
+	}
+	.label {
+		font-size: 0.6rem;
+		color: var(--muted);
+	}
+	.code {
+		font-family: var(--font-mono);
+		font-weight: 500;
+		font-size: clamp(2rem, 5vw, 3.2rem);
+		line-height: 1.05;
+	}
+	.to .code {
+		color: var(--accent);
+		text-decoration: line-through;
+		text-decoration-thickness: 3px;
+	}
+	.sub {
+		font-size: 0.78rem;
+		color: var(--muted);
+	}
+	.flight {
+		position: relative;
+		height: 28px;
+	}
+	.line {
+		position: absolute;
+		inset: 50% 0 auto;
+		border-top: 1.5px dashed var(--border);
+	}
+	/* The plane wanders back and forth, looking for its route */
+	.plane {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 32px;
+		height: 28px;
+		color: var(--text);
+		animation: lost 6s ease-in-out infinite;
+	}
+	@keyframes lost {
+		0% {
+			left: 0;
+			transform: rotate(0);
+		}
+		45% {
+			left: calc(70% - 32px);
+			transform: rotate(0);
+		}
+		55% {
+			left: calc(70% - 32px);
+			transform: rotate(180deg);
+		}
+		95% {
+			left: 0;
+			transform: rotate(180deg);
+		}
+		100% {
+			left: 0;
+			transform: rotate(360deg);
+		}
+	}
+
+	h1 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-weight: 400;
+		font-size: clamp(2.6rem, 6.5vw, 4.6rem);
+		line-height: 0.95;
+		letter-spacing: -0.03em;
+	}
+	.lede {
+		max-width: 52ch;
+		margin: 16px 0 28px;
+		color: var(--muted);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 13px 22px;
+		border-radius: 999px;
+		font-weight: 500;
+		text-decoration: none;
+		transition:
+			background 0.3s,
+			color 0.3s,
+			transform 0.3s var(--ease);
+	}
+	.btn-primary {
+		background: var(--text);
+		color: var(--bg);
+	}
+	.btn-primary:hover {
+		background: var(--accent);
+		color: #fff;
+		transform: translateY(-2px);
+	}
+	.btn-ghost {
+		border: 1px solid var(--border);
+	}
+	.btn-ghost:hover {
+		background: var(--surface-2);
+	}
+
+	/* Stub with perforation */
+	.ticket-stub {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		padding: 28px 18px;
+		border-left: 2px dashed var(--border);
+	}
+	.ticket-stub::before,
+	.ticket-stub::after {
+		content: '';
+		position: absolute;
+		left: calc(var(--notch) * -1 - 1px);
+		width: calc(var(--notch) * 2);
+		height: calc(var(--notch) * 2);
+		border-radius: 50%;
+		background: var(--bg);
+		border: 1px solid var(--border);
+	}
+	.ticket-stub::before {
+		top: calc(var(--notch) * -1 - 1px);
+		clip-path: inset(50% 0 0 0);
+	}
+	.ticket-stub::after {
+		bottom: calc(var(--notch) * -1 - 1px);
+		clip-path: inset(0 0 50% 0);
+	}
+	.stub-label {
+		font-size: 0.6rem;
+		color: var(--muted);
+	}
+	.stub-gate {
+		font-family: var(--font-display);
+		font-size: 3.4rem;
+		line-height: 1;
+	}
+	.barcode {
+		flex: 1;
+		width: 100%;
+		min-height: 90px;
+		margin-top: 12px;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--text) 0 2px,
+			transparent 2px 4px,
+			var(--text) 4px 5px,
+			transparent 5px 8px,
+			var(--text) 8px 11px,
+			transparent 11px 13px
+		);
+		opacity: 0.35;
+	}
+
+	/* Departures board */
+	.departures {
+		margin-top: clamp(48px, 7vw, 80px);
+	}
+	.departures h2 {
+		margin: 0 0 12px;
+		font-size: 0.7rem;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	.departures ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--border);
+	}
+	.departures a {
+		display: grid;
+		grid-template-columns: 36px 56px minmax(0, 1fr) auto auto;
+		align-items: center;
+		gap: 16px;
+		padding: 18px 4px;
+		border-bottom: 1px solid var(--border);
+		text-decoration: none;
+		transition: background 0.2s;
+	}
+	.departures a:hover {
+		background: var(--surface);
+	}
+	.dep-no,
+	.dep-meta {
+		font-size: 0.66rem;
+		color: var(--muted);
+	}
+	.dep-code {
+		color: var(--accent);
+		font-size: 0.95rem;
+	}
+	.dep-title {
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		line-height: 1.1;
+	}
+	.dep-status {
+		font-size: 0.62rem;
+		color: #4ade80;
+	}
+	.departures a:hover .dep-status {
+		color: var(--accent);
+	}
+
+	.btn .sm {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		.btn .lg {
+			display: none;
+		}
+		.btn .sm {
+			display: inline;
+		}
+		.ticket {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.ticket-stub {
+			flex-direction: row;
+			border-left: 0;
+			border-top: 2px dashed var(--border);
+			padding: 14px 22px;
+		}
+		.ticket-stub::before,
+		.ticket-stub::after {
+			top: calc(var(--notch) * -1 - 1px);
+			bottom: auto;
+		}
+		.ticket-stub::before {
+			clip-path: inset(0 0 0 50%);
+		}
+		.ticket-stub::after {
+			left: auto;
+			right: calc(var(--notch) * -1 - 1px);
+			clip-path: inset(0 50% 0 0);
+		}
+		.stub-gate {
+			font-size: 2rem;
+		}
+		.barcode {
+			min-height: 36px;
+			margin: 0 0 0 auto;
+			max-width: 140px;
+		}
+		.actions {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+		}
+		.btn {
+			justify-content: center;
+			padding: 13px 10px;
+		}
+		.departures a {
+			grid-template-columns: 48px minmax(0, 1fr) auto;
+			grid-template-areas:
+				'code title status'
+				'code meta status';
+			gap: 2px 14px;
+		}
+		.dep-no {
+			display: none;
+		}
+		.dep-code {
+			grid-area: code;
+		}
+		.dep-title {
+			grid-area: title;
+			font-size: 1.3rem;
+		}
+		.dep-meta {
+			grid-area: meta;
+		}
+		.dep-status {
+			grid-area: status;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.plane {
+			animation: none;
+		}
+	}
+</style>

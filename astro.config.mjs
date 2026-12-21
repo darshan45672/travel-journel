@@ -1,8 +1,13 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 
 // https://astro.build/config
 export default defineConfig({
+	// Canonical URL — used for absolute links in Open Graph tags, the sitemap and RSS.
+	site: 'https://travel.darshanbhandary.is-a.dev',
+	integrations: [sitemap()],
+
 	image: {
 		// Photos live in the portfolio's Cloudflare R2 bucket; Astro downloads them at
 		// build time and emits resized WebP variants so devices fetch only what they show.

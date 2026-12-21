@@ -15,7 +15,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const ticker = journeys.map((j) => `${j.place} — ${formatCoord(j.lat, j.lon)}`);
 ---
 
-<Layout>
+<Layout image={journeys[0]?.image} imageAlt={journeys[0]?.alt}>
 	<!-- ───────────── Hero ───────────── -->
 	<section class="hero" id="places">
 		<div class="glow" aria-hidden="true"></div>
